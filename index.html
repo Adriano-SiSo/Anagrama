@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anagramas</title>
+<meta name="claude:search" content="Jogo de anagramas para até 20 jogadores, cada um no seu celular ou no papel. Cada rodada mostra uma carta com letras embaralhadas, quantas palavras existem e se há Ç ou acentos; quem acerta anda uma casa num tabuleiro de 25 casas com casas de erro e de ampulheta, quem erra volta. Tem STOP, cronômetro, som escolhido e respostas no final.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anagramas">
+<meta name="theme-color" content="#0c3d31">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Kanit:wght@800;900&family=Bitter:wght@800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: jogo de mesa de família, claro e animado
+   IDEA: a carta de letras sobre um tabuleiro de trilha
+   PICTURE: a carta com as letras em peças + o tabuleiro de 25 casas com peões
+   COLOUR/TYPE: verde-mesa, peças creme, laranja destaque, casas de erro vermelhas, ampulheta azul; Nunito
+   LAYOUT: coluna única de celular: carta → palavras → tabuleiro → placar */
+:root{color-scheme:light dark;--bg:light-dark(#eaf4ef,#0b211c);--panel:light-dark(#ffffff,#123129);--ink:light-dark(#122520,#e9f6f1);--mute:light-dark(#5d726b,#9fbcb2);--green:#0e5c4f;--green2:#0a4237;--tile:#fff7e6;--org:#ff8a1f;--red:#d8343f;--blue:#2f6fe0;--ok:#16a05a;--line:light-dark(#d3e4dc,#24493f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 0 0,#16a05a33,transparent 40%),radial-gradient(circle at 100% 100%,#ff8a1f33,transparent 45%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:30px;line-height:1.05;margin:4px 0;font-weight:900}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 14px;color:inherit;background:var(--panel);box-shadow:0 0 0 1px var(--line) inset}
+button:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+input{font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+.card{background:var(--panel);border-radius:20px;padding:16px;box-shadow:0 1px 0 var(--line),0 8px 24px #0001;margin-bottom:14px}
+.lbl{font-size:13px;color:var(--mute);font-weight:700}
+.go{width:100%;background:var(--org);color:#fff;box-shadow:0 5px 0 #c4600a;font-weight:900;font-size:19px;min-height:58px}
+.go.green{background:var(--ok);box-shadow:0 5px 0 #0c6b3b}
+.go:active{transform:translateY(3px);box-shadow:none}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.foot{display:flex;gap:8px;flex-wrap:wrap}.foot button{flex:1 1 30%;font-size:15px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- ===== INÍCIO ===== -->
+<style>
+.cover{display:block;width:100%;height:auto;margin:0 0 10px;border-radius:20px;box-shadow:0 14px 30px #0003}
+.stat{font-size:14px;padding:10px 12px;border-radius:12px;background:var(--panel);margin-bottom:12px}
+.join{display:flex;gap:8px;margin-top:10px}.join input{flex:1;text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+</style>
+<section id="home" hidden>
+  <h1 class="sr">Anagramas</h1>
+  <svg class="cover" viewBox="0 0 360 240" role="img" aria-label="Mesa de feltro verde com peças de madeira formando a palavra anagramas e uma trilha de casas">
+    <defs><linearGradient id="tl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fae6b8"/><stop offset="1" stop-color="#dcb36c"/></linearGradient>
+    <linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset="1" stop-color="#d9962a"/></linearGradient>
+    <linearGradient id="wd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b4226"/><stop offset=".5" stop-color="#a26a3a"/><stop offset="1" stop-color="#5a3519"/></linearGradient>
+    <radialGradient id="ft" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#1f7259"/><stop offset="1" stop-color="#0c3d31"/></radialGradient></defs>
+    <rect width="360" height="240" fill="url(#wd)"/><rect x="9" y="9" width="342" height="222" rx="10" fill="url(#ft)" stroke="#3b200c" stroke-width="2"/>
+    <g font-family="Bitter,Georgia,serif" font-weight="900" font-size="23" text-anchor="middle"><g transform="translate(14,34) rotate(-5)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">A</text></g><g transform="translate(51,40) rotate(4)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">N</text></g><g transform="translate(88,34) rotate(-3)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">A</text></g><g transform="translate(125,40) rotate(5)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">G</text></g><g transform="translate(162,34) rotate(-4)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">R</text></g><g transform="translate(199,40) rotate(3)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">A</text></g><g transform="translate(236,34) rotate(-5)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">M</text></g><g transform="translate(273,40) rotate(4)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">A</text></g><g transform="translate(310,34) rotate(-2)"><rect y="4" width="33" height="38" rx="6" fill="#9c7231"/><rect width="33" height="38" rx="6" fill="url(#tl)"/><path d="M5 2h23" stroke="#fff8" stroke-width="1.5" stroke-linecap="round"/><text x="16.5" y="28" fill="#2a1c0c">S</text></g></g>
+    <text x="180" y="122" text-anchor="middle" font-family="Bitter,Georgia,serif" font-weight="800" font-size="13" letter-spacing="1" fill="#e8c97a">PORTA · PRATO · TROPA · PARTO</text>
+    <path d="M46 188 H298" stroke="#dcb36c" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round" opacity=".7"/>
+    <g font-family="Bitter,Georgia,serif" font-weight="900" text-anchor="middle"><g transform="translate(30,168)"><rect y="3" width="32" height="32" rx="5" fill="#9c7231"/><rect width="32" height="32" rx="5" fill="url(#tl)"/><text x="16" y="22" fill="#2a1c0c" font-size="15">1</text></g><g transform="translate(72,172)"><rect y="3" width="32" height="32" rx="5" fill="#9c7231"/><rect width="32" height="32" rx="5" fill="url(#tl)"/><text x="16" y="22" fill="#2a1c0c" font-size="15">2</text></g><g transform="translate(114,168)"><rect y="3" width="32" height="32" rx="5" fill="#6e1414"/><rect width="32" height="32" rx="5" fill="#a83030"/><text x="16" y="14" fill="#fae6b8" font-size="7">ERRO</text><path d="M12 18l8 8M20 18l-8 8" stroke="#fae6b8" stroke-width="2.2" stroke-linecap="round"/></g><g transform="translate(156,172)"><rect y="3" width="32" height="32" rx="5" fill="#9c7231"/><rect width="32" height="32" rx="5" fill="url(#tl)"/><text x="16" y="22" fill="#2a1c0c" font-size="15">4</text></g><g transform="translate(198,168)"><rect y="3" width="32" height="32" rx="5" fill="#1b2f57"/><rect width="32" height="32" rx="5" fill="#2f4f8a"/><g transform="translate(16,15)" fill="none" stroke="#fae6b8" stroke-width="1.8"><path d="M-6 -8H6M-6 8H6M-4.5 -8C-4.5 -3 -1 -1.5 -1 0C-1 1.5 -4.5 3 -4.5 8M4.5 -8C4.5 -3 1 -1.5 1 0C1 1.5 4.5 3 4.5 8"/></g></g><g transform="translate(240,172)"><rect y="3" width="32" height="32" rx="5" fill="#9c7231"/><rect width="32" height="32" rx="5" fill="url(#tl)"/><text x="16" y="22" fill="#2a1c0c" font-size="15">6</text></g><g transform="translate(282,168)"><rect y="3" width="32" height="32" rx="5" fill="#8f5f17"/><rect width="32" height="32" rx="5" fill="url(#gd)"/><path transform="translate(16,15)" d="M0 -9 L2.6 -2.8 L9 -2.8 L3.9 1.1 L5.9 7.7 L0 3.8 L-5.9 7.7 L-3.9 1.1 L-9 -2.8 L-2.6 -2.8Z" fill="#2a1c0c"/></g></g>
+    <g transform="translate(88,160)"><ellipse cy="15" rx="8" ry="2.5" fill="#0006"/><path d="M0 -11a5 5 0 0 1 3.4 8.6L6 13H-6l2.6-8.4A5 5 0 0 1 0 -11z" fill="#e63946" stroke="#fff" stroke-width="1.5"/><ellipse cy="13" rx="7.5" ry="2.4" fill="#e63946" stroke="#fff" stroke-width="1.5"/></g><g transform="translate(214,160)"><ellipse cy="15" rx="8" ry="2.5" fill="#0006"/><path d="M0 -11a5 5 0 0 1 3.4 8.6L6 13H-6l2.6-8.4A5 5 0 0 1 0 -11z" fill="#3a86ff" stroke="#fff" stroke-width="1.5"/><ellipse cy="13" rx="7.5" ry="2.4" fill="#3a86ff" stroke="#fff" stroke-width="1.5"/></g><g transform="translate(256,164)"><ellipse cy="15" rx="8" ry="2.5" fill="#0006"/><path d="M0 -11a5 5 0 0 1 3.4 8.6L6 13H-6l2.6-8.4A5 5 0 0 1 0 -11z" fill="#f4a261" stroke="#fff" stroke-width="1.5"/><ellipse cy="13" rx="7.5" ry="2.4" fill="#f4a261" stroke="#fff" stroke-width="1.5"/></g>
+  </svg>
+  <p class="sub">Descubra todas as palavras escondidas nas letras da carta e avance no tabuleiro. Até 20 jogadores.</p>
+  <button class="go" id="bInstall" hidden style="background:#122520;box-shadow:none;margin-bottom:12px">📲 Instalar no celular</button>
+  <div class="card" id="instHelp" hidden><b style="font-size:18px">Como instalar</b><p id="instText" style="margin:6px 0 0"></p></div>
+  <div class="stat" id="dbStat">Conectando…</div>
+  <div class="card">
+    <button class="go" id="bBack" hidden style="margin-bottom:10px"></button>
+    <button class="go" id="bNew">Criar mesa nova</button>
+    <div class="join"><input id="joinCode" maxlength="4" placeholder="CÓDIGO" autocomplete="off" aria-label="Código da mesa"><button id="bJoin">Entrar</button></div>
+  </div>
+  <div class="card">
+    <button id="bLocal" style="width:100%">Jogar com papel e um celular só</button>
+    <button id="bLocalBack" style="width:100%;margin-top:8px" hidden>Continuar jogo deste celular</button>
+  </div>
+</section>
+
+<!-- ===== CONFIGURAÇÃO ===== -->
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:14px}
+.seg button{box-shadow:none;background:none;font-weight:800;font-size:15px}.seg button[aria-pressed=true]{background:var(--green);color:#fff}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}.row input{flex:1}
+.dotc{flex:none;width:16px;height:16px;border-radius:50%}
+.sq{width:48px;flex:none;padding:0}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+.step{display:flex;align-items:center;gap:6px}.step b{min-width:64px;text-align:center;font-size:18px;white-space:nowrap}
+.snd{display:flex;gap:8px;align-items:center;margin-bottom:6px}.snd .pick{flex:1;text-align:left;font-weight:800}.snd .pick[aria-pressed=true]{background:var(--green);color:#fff;box-shadow:none}.snd .sp{width:52px;flex:none;padding:0;font-size:18px}
+</style>
+<section id="setup" hidden>
+  <h1>Nova mesa</h1>
+  <p class="sub" id="setupSub"></p>
+  <div class="card" id="cMode">
+    <div class="lbl" style="margin-bottom:6px">Onde cada um escreve as palavras</div>
+    <div class="seg"><button id="mCel">No próprio celular</button><button id="mPapel">No papel</button></div>
+    <p class="note" id="modeNote"></p>
+  </div>
+  <div class="card">
+    <div class="lbl" id="pcount"></div>
+    <div id="plist" style="margin-top:8px"></div>
+    <button id="addP" style="width:100%">+ Adicionar jogador</button>
+  </div>
+  <div class="card opts">
+    <span>Tempo por rodada</span>
+    <div class="step"><button class="sq" data-s="secs" data-d="-30">−</button><b id="vsecs"></b><button class="sq" data-s="secs" data-d="30">+</button></div>
+    <span>Casas no tabuleiro</span>
+    <div class="step"><button class="sq" data-s="board" data-d="-5">−</button><b id="vboard"></b><button class="sq" data-s="board" data-d="5">+</button></div>
+  </div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Nível das cartas</div>
+    <div class="seg"><button id="lv1">Normal</button><button id="lv2">Difícil (todas)</button></div>
+    <p class="note" id="lvNote"></p>
+  </div>
+  <div class="card">
+    <div class="lbl" style="margin-bottom:6px">Som do fim do tempo · toque em ▶ para ouvir</div>
+    <div id="sndList"></div>
+  </div>
+  <button class="go" id="start"></button>
+  <button id="setupCancel" style="width:100%;margin-top:10px">Voltar</button>
+</section>
+
+<!-- ===== QUEM É VOCÊ ===== -->
+<style>
+.code{font-size:44px;font-weight:900;letter-spacing:.18em;margin:2px 0 6px}
+.picks{display:grid;gap:8px}.picks button{font-size:19px;font-weight:800;min-height:56px}
+</style>
+<section id="pick" hidden>
+  <div class="card" style="text-align:center">
+    <div class="lbl">Código da mesa</div>
+    <div class="code" id="pickCode"></div>
+    <p class="note" style="margin:0 0 10px">Os outros abrem o app, tocam em “Entrar” e digitam o código.</p>
+    <button class="invite" style="width:100%">📨 Convidar jogadores</button>
+  </div>
+  <h1 style="font-size:24px">Quem é você?</h1>
+  <p class="sub">Escolha seu nome neste celular</p>
+  <div class="picks" id="picks"></div>
+</section>
+
+<!-- ===== JOGO ===== -->
+<style>
+.top{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.top .me{font-size:14px;color:var(--mute);line-height:1.3}.top .me b{color:var(--ink);font-size:16px}
+.pcard{container-type:inline-size;position:relative;background:radial-gradient(circle at 50% 38%,#1f7259,#0c3d31);border-radius:18px;aspect-ratio:4/3.2;margin:0 auto 10px;box-shadow:0 0 0 3px #6b4226 inset,0 0 0 5px #a26a3a inset,0 10px 26px #0004;overflow:hidden;max-width:520px}
+.pcard .num{position:absolute;top:4.5cqw;left:4.5cqw;width:11cqw;height:11cqw;background:linear-gradient(145deg,#f5c451,#d9962a);color:#2a1c0c;font:900 7.5cqw/11cqw Bitter,Georgia,serif;text-align:center;border-radius:2.2cqw;box-shadow:0 .8cqw 0 #8f5f17;z-index:2}
+.pcard .lt{position:absolute;display:grid;place-items:center;font-family:Bitter,Georgia,serif;font-weight:900;color:#2a1c0c;line-height:1;border-radius:2.2cqw;background:linear-gradient(145deg,#fae6b8,#dcb36c);box-shadow:0 1.2cqw 0 #9c7231,0 2.2cqw 3cqw #0007,inset 0 .4cqw 0 #fff8;user-select:none}
+.pcard .lt.pop{animation:lpop .55s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes lpop{0%{opacity:0;scale:.2}100%{opacity:1;scale:1}}
+.syms{position:absolute;right:4.5cqw;top:6cqw;display:flex;gap:1.4cqw;z-index:2}
+.syms span{width:8cqw;height:8cqw;border-radius:1.6cqw;display:grid;place-items:center;font:900 6cqw/1 Bitter,Georgia,serif;color:#ffffff3a;background:#0000002e}
+.syms span.on{color:#2a1c0c;background:linear-gradient(145deg,#fae6b8,#dcb36c);box-shadow:0 .7cqw 0 #9c7231}
+.cinfo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 14px}
+.cinfo span{font-size:13px;font-weight:800;padding:4px 10px;border-radius:99px;background:var(--panel);box-shadow:0 0 0 1px var(--line) inset}
+.acard{background:#fff;color:#1d1d1d;border-radius:18px;box-shadow:0 0 0 2px #1d1d1d inset,0 10px 26px #0003;padding:18px 18px 20px;margin-bottom:14px;position:relative;overflow:hidden}
+.acard .rib{display:inline-flex;gap:2px;margin:0 0 14px -18px;padding:6px 14px 6px 18px;background:#1f7259;color:#fae6b8;font:900 20px Bitter,Georgia,serif;letter-spacing:.06em}
+.acard ol{margin:0;padding-left:28px;font:800 22px/1.35 Kanit,Nunito,sans-serif;text-transform:uppercase}
+.acard ol li::marker{font-weight:900}
+.acard .extra{color:#7c5cff}
+.lcard{background:var(--green);border-radius:22px;padding:14px 14px 16px;color:#fff;box-shadow:0 8px 0 var(--green2),0 16px 30px #0003;margin-bottom:16px}
+.lcard .hd{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}
+.chip{font-size:13px;font-weight:900;padding:4px 10px;border-radius:99px;background:#ffffff22;white-space:nowrap}
+.chip.hi{background:var(--org)}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.tl{width:48px;height:56px;border-radius:10px;background:var(--tile);color:#122520;display:grid;place-items:center;font-size:30px;font-weight:900;box-shadow:0 4px 0 #d9c9a3}
+.tl.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes pop{0%{transform:scale(.2) rotate(-25deg)}100%{transform:none}}
+.clockRow{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.clock{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.clock.warn{color:#e08a00}.clock.over{color:var(--red);animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.bar{flex:1;height:12px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--org);border-radius:99px}
+.addw{display:flex;gap:8px;margin-bottom:10px}.addw input{flex:1;font-size:20px;font-weight:800}.addw button{background:var(--green);color:#fff;box-shadow:none;font-weight:900;min-width:72px}
+.mine{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.wd{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:12px;background:var(--panel);box-shadow:0 0 0 1px var(--line) inset;font-weight:900;font-size:17px}
+.wd button{min-height:30px;width:30px;padding:0;border-radius:8px;font-size:14px}
+.stop{display:block;margin:6px auto 16px;width:130px;height:130px;background:var(--red);color:#fff;font-size:32px;font-weight:900;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);box-shadow:none;border-radius:0}
+.pcard.big{aspect-ratio:auto;height:calc(100dvh - 150px);min-height:260px;max-width:none;container-type:size;margin-bottom:10px}
+.pcard.big .num{width:13cqmin;height:13cqmin;font-size:9cqmin;line-height:13cqmin;top:4cqmin;left:4cqmin;border-radius:2.5cqmin;box-shadow:0 1cqmin 0 #8f5f17}
+.pcard.big .syms{top:5cqmin;right:4cqmin;gap:1.4cqmin}.pcard.big .syms span{width:9.5cqmin;height:9.5cqmin;font-size:7cqmin;border-radius:2cqmin}
+.hid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:900 clamp(40px,16cqw,120px)/1 Bitter,Georgia,serif;color:#fae6b8;text-shadow:0 4px 0 #0006}.hid small{display:block;font:700 16px Nunito,sans-serif;margin-top:10px;color:#d9e8d0}
+.bigbar{display:flex;align-items:center;gap:12px}.bclk{flex:1}.bclk .clock{font-size:44px}.bclk .bar{margin-top:6px;height:10px}
+.stop.sm{width:104px;height:104px;font-size:26px;margin:0;flex:none}
+body.bigmode main{padding:8px 8px 10px}body.bigmode .top,body.bigmode #game>.card,body.bigmode #game>.foot{display:none}
+.banner{border-radius:16px;padding:12px 14px;margin-bottom:12px;font-weight:800;text-align:center}
+.banner.red{background:var(--red);color:#fff}.banner.blue{background:var(--blue);color:#fff}
+</style>
+<section id="game" hidden>
+  <div class="top"><div class="me" id="meInfo"></div><div style="display:flex;gap:6px;flex:none"><button class="invite" id="inv2" style="font-size:14px">Convidar</button><button id="swap" style="font-size:14px">Trocar</button></div></div>
+  <div id="stage"></div>
+  <form class="addw" id="entry" hidden autocomplete="off"><input id="wIn" name="w" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="enter" data-gramm="false" placeholder="Escreva e dê Enter"><button id="bAdd" type="submit">OK</button></form>
+  <div id="stage2"></div>
+
+<!-- tabuleiro -->
+<style>
+.board{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 14px 30px #0005;margin-bottom:16px;background:#6b4226}
+.board svg{display:block;width:100%;height:auto}
+.pawns{position:absolute;inset:0;pointer-events:none}
+.pw{position:absolute;width:26px;height:34px;margin:-30px 0 0 -13px;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff;transition:left .9s cubic-bezier(.4,1.4,.5,1),top .9s cubic-bezier(.4,1.4,.5,1);filter:drop-shadow(0 3px 2px #0007)}
+.pw svg{position:absolute;inset:0;width:100%;height:100%}.pw b{position:relative;margin-top:-6px;text-shadow:0 1px 1px #0006}
+.start{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:800;margin:-8px 0 14px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);font-weight:700;margin:-6px 0 14px}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.sc{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.sc:first-of-type{border-top:0}
+.sc .n{flex:1;font-weight:800;overflow-wrap:anywhere}.sc .pt{font-weight:900;font-size:18px;white-space:nowrap}
+.log{list-style:none;margin:6px 0 0;padding:0;font-size:14px;color:var(--mute)}.log li{padding:6px 0;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;max-width:90vw;z-index:9}
+.res{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.res:first-of-type{border-top:0}
+.tag{font-size:14px;font-weight:900;padding:3px 10px;border-radius:99px}
+.t-ok{background:var(--ok);color:#fff}.t-x{background:var(--red);color:#fff}.t-q{background:#7c5cff;color:#fff}
+.answ{display:flex;flex-wrap:wrap;gap:8px}.answ span{background:var(--tile);color:#122520;font-weight:900;padding:6px 12px;border-radius:10px;font-size:18px;box-shadow:0 3px 0 #d9c9a3}
+.qp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}.qp:first-of-type{border-top:0}
+.qp .n{flex:1 1 100%;font-weight:800;overflow-wrap:anywhere}.qp b{min-width:30px;text-align:center;font-size:20px}.qp button{min-width:44px;padding:0 6px;font-weight:900}
+</style>
+  <div class="card"><div class="lbl" style="margin-bottom:8px">Tabuleiro</div>
+    <div class="start" id="startRow"></div>
+    <div class="board" id="board"><div id="boardSvg"></div><div class="pawns" id="pawns"></div></div>
+    <div class="legend"><span><i style="background:#a83030"></i>ERRO: errar não faz voltar</span><span><i style="background:#2f4f8a"></i>⏳ continua depois do STOP</span><span><i style="background:#e8b03a"></i>chegada</span></div>
+    <div id="score"></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Histórico</div>
+    <ul class="log" id="log"></ul>
+  </div>
+  <div class="card" id="gOpts" hidden>
+    <div class="lbl" style="margin-bottom:8px">Opções da partida (anfitrião)</div>
+    <div class="opts">
+      <span>Tempo por rodada</span>
+      <div class="step"><button class="sq" data-g="secs" data-d="-30">−</button><b id="gsecs"></b><button class="sq" data-g="secs" data-d="30">+</button></div>
+    </div>
+    <div class="lbl" style="margin:12px 0 6px">Nível das cartas</div>
+    <div class="seg"><button id="glv1">Normal</button><button id="glv2">Difícil (todas)</button></div>
+    <div class="lbl" style="margin:12px 0 6px">Som do fim do tempo</div>
+    <div id="gSnd"></div>
+    <p class="note">Para mudar jogadores ou casas do tabuleiro, toque em Sair e crie outra mesa.</p>
+  </div>
+  <div class="foot"><button id="bOpts">⚙️ Opções</button><button id="restart">Nova partida</button><button id="leave">Sair</button></div>
+</section>
+<div class="toast" id="toast" hidden></div>
+
+</main>
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J=o=>JSON.parse(JSON.stringify(o));
+function loadL(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function saveL(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let tT;function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(tT);tT=setTimeout(()=>el.hidden=true,3500)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const plain=s=>String(s||'').toLowerCase().replace(/ç/g,'c').normalize('NFD').replace(/[̀-ͯ]/g,'');
+const exact=s=>String(s||'').trim().toLowerCase().normalize('NFC').replace(/\s+/g,' ');
+
+const CARDS=[["pessoa","esposa"],["irmão","maior"],["tomar","morta"],["verde","dever"],["cortar","trocar"],["pedra","perda","padre"],["corpo","porco"],["visão","aviso"],["amiga","magia"],["permissão","impressão"],["morto","motor"],["acorde","recado"],["cara","raça","arca"],["bolo","lobo"],["café","face"],["alimentar","almirante"],["aposta","sapato"],["alta","lata","tala"],["copo","poço"],["dona","onda","dano","nado"],["alma","mala","lama"],["droga","gorda"],["bordo","dobro"],["cama","maçã","maca"],["rumo","muro"],["cerebral","celebrar"],["amor","ramo","mora","romã"],["cabana","bacana"],["contar","cantor","contra"],["questão","sotaque"],["espião","poesia"],["estrela","estelar"],["banco","bacon"],["pagar","praga"],["meter","temer"],["egoísta","estágio"],["direto","editor"],["animal","lâmina"],["sopa","sapo"],["falta","fatal"],["clã","cal"],["estragar","resgatar"],["leite","elite"],["terreno","enterro"],["pai","pia"],["causar","acusar"],["time","item"],["gelo","gole"],["branca","bancar"],["descanso","condessa"],["centro","conter"],["urso","suor"],["boneca","bênção"],["pirata","pátria"],["câncer","crença"],["tarefa","afetar"],["preciosa","precisão"],["adoção","doação"],["marina","animar"],["botão","boato"],["farsa","safar"],["poder","podre","depor"],["frota","farto","fator"],["motivo","vômito"],["bela","balé"],["anual","aluna"],["camarão","armação"],["opção","poção"],["cabelo","cebola"],["grama","magra"],["andar","nadar","danar"],["magoar","amargo"],["correta","terraço"],["chato","tocha","tacho"],["raro","orar"],["glória","gorila"],["sensação","ascensão"],["escritora","restrição"],["mocinha","minhoca"],["primo","impor"],["pato","apto"],["negro","genro"],["servo","verso"],["patrão","patroa"],["fiel","filé"],["japonês","esponja"],["curto","turco"],["fraco","focar","forca","força"],["ópera","páreo"],["médico","décimo"],["escória","caseiro"],["atender","ardente"],["ganhar","hangar"],["peru","purê"],["observar","absorver"],["lenço","clone"],["avó","ova","avô"],["úmido","miúdo"],["iate","teia"],["auge","égua"],["aposentos","espantoso"],["escravo","escovar"],["bruto","turbo"],["moça","maço","coma"],["rotina","tirano"],["ouvir","ruivo"],["vida","diva"],["plena","penal"],["nação","canoa"],["taco","cota","toca"],["ingênuo","genuíno"],["palma","ampla"],["medo","demo"],["discreto","descrito"],["branco","bronca"],["mole","elmo"],["péssima","impasse"],["boca","cabo","baço"],["sódio","idoso"],["morte","termo","metrô","temor","metro"],["cura","crua"],["castor","crosta"],["mago","goma"],["americano","mineração"],["músico","sumiço"],["rival","viral"],["medicação","acadêmico"],["feno","fone"],["pastor","postar"],["militar","limitar"],["barco","braço","broca","cobra"],["médica","décima"],["estreia","esteira"],["cão","aço","oca"],["pleno","pólen"],["conversa","conserva"],["saber","sabre"],["secreto","esterco"],["barriga","abrigar"],["escrava","escavar"],["alvo","oval"],["arma","amar","rama"],["presa","pesar","persa"],["conversar","conservar"],["lago","galo","gola"],["miúda","úmida"],["durão","árduo"],["grosseria","grosseira"],["mentora","materno"],["lucrar","curral"],["saltar","astral"],["íris","siri"],["lamentar","maternal"],["ingênua","genuína"],["queijo","jóquei"],["coca","caco"],["ensaiar","asneira"],["real","ralé"],["sentença","nascente"],["épica","ápice"],["cafeteria","cafeteira"],["cinturão","nutrição"],["alho","halo"],["hipnose","espinho"],["conectar","crocante","concreta"],["rumor","murro"],["norma","morna"],["olhar","rolha"],["relógio","goleiro"],["careta","caratê"],["milorde","demolir"],["lagoa","galão"],["leão","leoa"],["espancar","pâncreas"],["portar","raptor"],["rosa","soar","raso","osar"],["terceiro","certeiro"],["altitude","latitude"],["trio","rito","tiro"],["talismã","lástima"],["usar","suar","ursa"],["gala","alga"],["álibi","líbia"],["artigo","tigrão"],["pantera","paterna"],["oásis","sósia"],["afro","faro"],["esperto","esporte","prótese"],["curta","turca"],["vilão","oliva","viola"],["prata","tapar"],["conversação","conservação"],["lorde","lerdo"],["rato","ator","rota","taro","tora","tarô"],["mineiro","minério"],["mito","timo"],["moreno","romeno"],["adicional","lidocaína"],["deitar","direta","editar","tríade"],["notar","antro"],["castelo","costela","lactose","escolta"],["robe","orbe"],["pata","apta","tapa"],["impressa","premissa"],["aroma","amaro","amora"],["testar","traste"],["reto","teor"],["prima","ímpar"],["oral","orla","ralo","rola"],["liso","silo"],["safira","safári"],["comédia","medição"],["vomitar","motivar"],["brega","bagre"],["ódio","iodo"],["sacerdotisa","dissertação"],["ficar","cifra"],["regra","gerar","regar"],["exótica","caixote"],["certo","corte","terço","cetro","treco"],["talão","latão"],["coletor","cloreto"],["cera","acre"],["arte","reta","ater","tear"],["discreta","descrita"],["cânion","canino","nanico"],["vetor","trevo"],["cair","rica","cria","içar"],["graça","carga","garça"],["volante","notável","envolta"],["honesta","estanho"],["cálcio","cólica"],["lançar","carnal"],["perca","pecar"],["raposa","raspão"],["magrela","algemar"],["citação","caótica"],["somar","morsa"],["refrão","ferrão"],["eleita","ateliê"],["esperta","espetar"],["soltar","lastro"],["torpedos","desporto"],["porção","pároco"],["cena","acne"],["ordenhar","horrenda"],["rancor","roncar"],["prece","crepe"],["vala","aval","alva","lava"],["deserção","adereços"],["tabu","tuba"],["credo","cedro"],["praia","pária"],["bruços","brusco"],["perdão","rodapé"],["rara","arar"],["coroa","corão"],["rodar","ardor"],["arterial","retaliar"],["posar","prosa"],["liderar","delirar"],["nadinha","daninha"],["estande","sedenta"],["acertar","caráter","cratera","carreta"],["arbusto","robusta"],["parceira","apreciar","parceria","precária"],["nevar","verna"],["aplicar","parcial","capilar"],["pirar","parir"],["respeitar","espreitar"],["abrir","birra"],["vocal","calvo"],["gama","maga"],["árbitro","orbitar"],["lazer","zelar"],["criança","carniça"],["ruiva","uivar"],["manga","magna"],["estádio","tediosa"],["urna","runa"],["saliva","sálvia"],["mediana","andaime"],["digerir","redigir"],["rádio","odiar","árido"],["cima","mica"],["guardar","graduar"],["mágoa","âmago","gamão"],["tópico","óptico"],["barba","babar","braba"],["chinelo","chileno"],["fratura","faturar","fartura"],["sufocar","ofuscar"],["genérico","enérgico"],["mato","mota"],["buscar","brusca"],["panorâmica","campanário"],["traseira","rasteira"],["chegar","charge"],["queimar","quimera"],["trampo","trompa"],["aposentar","espartano"],["sábio","bisão"],["pronta","pranto"],["gnomo","mogno"],["atacar","acatar"],["croissant","sânscrito"],["atenção","acetona"],["tarifa","fatiar"],["nata","anta"],["térmica","métrica"],["gemer","germe"],["usina","suína"],["lavar","larva","varal"],["favela","afável"],["origem","grêmio"],["tara","rata","atar"],["coçar","corça"],["idosa","sadio"],["moral","molar"],["pássaro","apossar"],["arsênico","inserção","escárnio"],["imerso","mísero"],["grau","ruga"],["vontade","advento"],["neurótica","centurião","cianureto"],["mineral","milenar"],["arqueiro","roqueira"],["lidar","ardil"],["macho","mocha"],["pronto","próton"],["serviçal","visceral"],["rosbife","fibrose"],["cristão","corista"],["morena","nomear","romena"],["terceira","receitar","certeira"],["tenra","terna"],["mocinho","cominho"],["carteiro","errático"],["motora","maroto"],["carta","catar","tacar","traça"],["adiar","árida"],["período","poderio"],["mirar","rimar","mirra"],["chorona","coronha"],["marquesa","quaresma"],["opressão","pesaroso"],["vetar","treva"],["doença","decano"],["rezar","zerar"],["ártico","ricota"],["elfo","fole"],["necrotério","corneteiro"],["dorsal","soldar"],["robótica","boicotar"],["janeiro","nojeira"],["roupa","apuro"],["tambor","tombar"],["gaita","taiga"],["grávida","divagar"],["armar","marra"],["digno","dingo"],["lento","tonel"],["dobrar","bordar"],["luta","tula"],["autora","arauto"],["couro","rouco"],["secular","reclusa"],["bruta","turba"],["alto","tola","atol","talo"],["tapinha","patinha"],["gerência","enérgica","regência","genérica"],["treta","tetra"],["iludir","diluir"],["tofu","tufo"],["grossa","grasso"],["rochosa","chorosa"],["ocorrer","corroer"],["cineasta","estância"],["pentear","perneta"],["sérvio","virose"],["decepcionar","procedência"],["nua","nau"],["acústica","cáustica"],["arroto","torrão"],["castigar","gástrica"],["bancária","carabina"],["estoque","soquete"],["soleira","saleiro"],["chocar","charco"],["concerto","concreto","conector"],["fruta","trufa","turfa"],["liberal","braille"],["parceiro","precário"],["grotesca","escargot"],["profecia","prefácio"],["cavalo","alcova"],["demorar","moderar"],["boiar","bário"],["cano","onça","naco"],["costa","tosca","casto"],["preto","torpe","porte"],["caserna","ensacar"],["leiteira","leiteria"],["quesito","séquito"],["moradia","diorama"],["narcótico","contrição"],["acabar","bacará"],["detrás","destra"],["cadeirante","danceteria"],["catecismo","cosmética"],["maluca","mácula"],["socar","rosca","sacro","corsa"],["criação","arcaico","carioca"],["laudo","doula"],["pensão","penosa"],["merenda","emendar"],["encriptação","pancreático"],["moldura","modular"],["esterno","entorse"],["agir","gari"],["norte","terno","trenó","tenor","toner","tenro"],["pórtico","trópico"],["crítico","cítrico"],["negociável","evangélico"],["cana","anca"],["prado","pardo","podar","dopar"],["rebelião","baleeiro"],["decisão","sedição"],["lodo","dolo"],["março","macro"],["desviar","diversa"],["imersa","mísera"],["girafa","grafia"],["painel","pineal"],["anjo","jano"],["triagem","tiragem"],["filão","folia"],["paradeiro","padroeira"],["gatinho","gotinha"],["térmico","métrico"],["racial","larica"],["levar","valer","relva","velar"],["aberto","bretão"],["lacuna","cânula"],["torrente","retentor"],["alvenaria","valeriana"],["discernir","rescindir"],["noviça","nociva"],["etíope","peiote"],["tufão","fátuo"],["noticiar","tirânico"],["trágico","cogitar"],["sudário","ruidosa"],["tralha","talhar"],["seção","aceso","coesa"],["tolice","colite"],["mero","moer","ermo","remo"],["grana","angra"],["rochoso","choroso"],["capa","paca"],["grupal","plugar"],["recuar","curare"],["dilema","medial"],["lira","rali","liar"],["notória","notário","troiano"],["bordão","dobrão"],["fria","fiar"],["geral","gelar","legar"],["pétala","paleta","patela"],["tático","tácito"],["geométrica","geotérmica"],["etnia","tênia"],["trator","trotar"],["burro","rubor","rubro"],["dureza","rudeza"],["furar","rufar"],["etanol","alento","telona"],["baronesa","soberana","ensaboar"],["escoteiro","esotérico"],["sangrar","grasnar"],["clara","calar","laçar","alçar"],["transação","canastrão"],["carteira","errática"],["cimento","cêntimo"],["partícula","capitular"],["forma","mofar","fôrma"],["clarão","carola","alocar"],["alucinar","caluniar"],["nadir","dinar"],["empacotar","metacarpo"],["leitão","leitoa"],["níquel","líquen"],["burra","rubra"],["bolada","badalo"],["arrepiar","parreira"],["bilheteria","bilheteira"],["suprema","espumar"],["perna","penar"],["sarna","sanar"],["salvar","valsar"],["brindar","brandir"],["inglesa","singela"],["elogiar","goleira"],["estricnina","intrínseca"],["magrelo","rolagem"],["tolerar","relator"],["retaliação","aliteração"],["androide","endoidar"],["carroceria","carcerário"],["deriva","evadir"],["ração","ácaro","carão"],["crachá","chacra"],["cilada","cálida"],["apontar","patrona"],["calcário","calórica"],["casar","sacar","sarça"],["isenção","cianose"],["cacho","choça"],["faísca","fáscia"],["conversão","cavernoso"],["misto","istmo"],["letivo","vitelo"],["parteira","piratear"],["sogro","sorgo"],["bolar","labor"],["calção","cloaca"],["placar","carpal"],["cartel","teclar"],["ocitocina","cianótico"],["comadre","cordame"],["ônix","inox"],["nocivo","noviço"],["opor","poro"],["sétima","semita"],["turma","murta"],["aorta","ratão"],["patrono","apronto"],["balsa","basal"],["lunar","ulnar"],["rosinha","risonha"],["louvar","ovular"],["aquífero","faqueiro"],["enfiar","ferina"],["densa","senda"],["branda","bandar"],["samurai","sumária"],["tédio","édito"],["lobisomem","embolismo"],["hálito","ilhota"],["ianque","equina"],["travessia","assertiva"],["caseira","cesária"],["abeto","beato"],["alegria","galeria","alergia","regalia"],["venerar","enervar"],["proteção","tropeção"],["rapsódia","diáspora"],["doido","dodói","diodo"],["enfático","fonética"],["telão","letão"],["sabotar","absorta"],["uva","vau"],["escoteira","esotérica"],["amir","irma","miar","mira","rima"],["babão","baobá"],["cultura","cultuar"],["falir","filar"],["fivela","fiável"],["acústico","cáustico"],["cubo","buço"],["certa","terça","catre"],["decepar","padecer"],["tifo","fito"],["hidropônica","hipocondria"],["parar","rapar"],["eletroímã","metaleiro"],["enfartar","fraterna"],["agave","gávea"],["aquático","quitação"],["axila","axial"],["casual","causal"],["lição","laico"],["palmeira","lampreia"],["caçar","craca"],["coldre","cordel"],["magneto","megaton"],["africano","facínora"],["salutar","austral"],["condado","dondoca"],["pretensão","esperanto"],["rolé","lero"],["cepa","pecã"],["êxito","teixo"],["canina","nanica"],["melhoria","molheira"],["altar","talar"],["arpão","aparo"],["moeda","demão"],["drenagem","gendarme"],["crítica","cítrica"],["alcorão","calorão"],["demoníaco","macedônio"],["fábula","búfala"],["prático","picotar"],["honrosa","ranhoso"],["bisneto","bisonte"],["linguado","lânguido"],["nuclear","lucerna"],["treinar","terrina"],["cuidar","acudir"],["africana","afiançar"],["coreto","coorte"],["tenente","entente"],["reabilitar","libertária"],["alterar","relatar","alertar","atrelar"],["arredio","ordeira"],["praça","carpa","parca","capar"],["crédito","cordite"],["desertor","desterro"],["canhota","tacanho"],["direção","doceria","doceira"],["raiva","vaiar","vária"],["rabo","obra","broa","boar"],["barraco","barroca","bocarra"],["cabaré","rabeca"],["facial","califa","fálica"],["claro","calor","colar","coral","locar"],["cantora","cântaro"],["urgência","enguiçar"],["gringa","gingar"],["instrução","nascituro"],["esmola","melosa","sêmola"],["caolho","colhão"],["nocaute","cutâneo"],["demografia","famigerado"],["esgotar","gestora"],["talher","halter"],["maníaco","moicana"],["plantão","plátano"],["ancião","inação"],["ratazana","atazanar"],["locação","colação"],["enjoar","enojar"],["perceptor","preceptor"],["bonita","botina"],["tática","tácita"],["grão","agro"],["ombro","rombo","bromo","morbo"],["carnuda","candura"],["petição","poética","ectopia"],["lavanderia","lavandeira"],["molinete","metileno"],["demência","endêmica"],["senhorita","hortênsia"],["porta","prato","tropa","trapo","optar","topar","potra","parto"],["estaca","asteca","asceta"],["autoria","atuário"],["barragem","embargar"],["crisma","cismar"],["escritório","criterioso"],["estimar","mestria"],["roldana","ladrona"],["lecionar","lanceiro"],["lúcido","lúdico"],["premiação","paramécio"],["solstício","sistólico"],["proteína","entropia","ponteira"],["pânico","painço"],["algoritmo","logaritmo"],["belga","gleba"],["cortesia","costeira","sectário"],["liberto","libreto"],["porca","parco"],["posterior","repositor"],["amolar","marola"],["crânio","rincão"],["enxertar","externar"],["modéstia","mastoide"],["notificar","tonificar"],["varão","avaro"],["beliscão","belicosa"],["condutor","troncudo"],["ogro","goró"],["intimação","amniótica"],["limbo","móbil"],["prazer","prezar"],["rumba","bruma","umbra"],["reitora","arteiro"],["aspersão","pesarosa"],["cupido","pudico"],["idade","díade"],["doninha","ondinha"],["renúncia","enunciar"],["íntegro","negrito","genitor"],["graal","lagar"],["líder","redil"],["louco","óculo"],["amêndoa","adenoma"],["diversão","desvario"],["respirar","espirrar","reprisar"],["maligno","milonga"],["crianção","accionar"],["amnésia","maisena"],["calote","lácteo"],["selar","lesar"],["ponderosa","respondão"],["astro","ostra","rasto","tosar"],["infecção","cafonice"],["escutar","custear","etrusca"],["geométrico","geotérmico"],["joalheria","joalheira"],["lituano","náutilo"],["afeiçoar","aferição"],["agrícola","oligarca"],["maratona","amaranto"],["caniço","cônica"],["clichê","chicle"],["patrício","cipriota"],["distância","dinástica"],["ramal","malar"],["paládio","padiola"],["pirotecnia","peticionar"],["correio","roceiro"],["depilar","predial"],["promessa","empossar"],["mediar","ermida"],["curvilínea","virulência"],["lúcida","lúdica"],["pátio","apito","pitão"],["arreio","erário"],["barbárie","barbeira"],["obelisco","belicoso"],["berçário","cabreiro"],["nobre","borne"],["copa","capô","poça","paço"],["cartão","tração","croata","cátaro"],["estacionar","cartesiano"],["ceifar","fiacre"],["psitacose","espástico"],["metabólico","lobectomia"],["pescar","crespa","parsec"],["postular","postural"],["analítico","natalício"],["ótica","ático","tição"],["vacilão","avícola"],["baile","biela"],["dólar","lardo"],["reverência","enraivecer"],["imaturo","mutirão"],["pavoroso","vaporoso"],["pragmático","pictograma"],["pastosa","potassa"],["presentear","serpentear"],["abraçar","barraca","abarcar"],["acrônimo","românico"],["autêntico","teutônica"],["palhaço","palhoça"],["abril","libra","baril","balir"],["acionar","canário","ocarina"],["microbiana","ambicionar"],["criativo","virótica"],["detonar","denotar"],["fórmico","mórfico"],["polegar","golpear","pérgola"],["amigo","imago"],["original","inglória"],["armário","romaria"],["cádmio","módica"],["calouro","oráculo","colorau"],["clipe","picle"],["carro","corar","roçar","orçar"],["danoso","nodosa"],["manicure","numérica","enciumar"],["nefrologia","frenologia"],["madre","derma"],["magenta","magnate"],["sétimo","mitose","teísmo"],["isca","saci","cais"],["câmara","maraca","acamar"],["ioga","ágio"],["corneta","arconte"],["regional","argelino","laríngeo"],["asmático","somática"],["bicolor","brócoli"],["cabra","barca","braça"],["úrico","curió"],["monastério","estramônio"],["exaustor","extrusão"],["sufocação","ofuscação"],["pastel","septal"],["peralta","patelar"],["porvir","provir"],["íntima","timina"],["beira","ébria"],["libanesa","balinesa"],["milagrosa","algarismo"],["gloriosa","argiloso"],["líbero","berilo"],["caldo","clado"],["camelo","melaço","olmeca"],["torácica","caricato"],["encher","cherne"],["confrei","frênico"],["cutelo","culote"],["delegar","degelar"],["direito","tiroide"],["lascar","sacral"],["prevalente","penetrável"],["piscinão","pisciano"],["prole","prelo"],["questor","torquês"],["irônica","onírica"],["piedosa","adipose"],["cardíaco","adocicar"],["afiar","ráfia"],["ótima","moita","timão","átimo"],["costelinha","castelinho"],["catarse","estacar"],["covinha","vinhaço"],["erudição","decurião"],["escapista","espástica"],["estória","estirão"],["naftaleno","fontanela"],["parcel","percal"],["óptica","pitaco","tópica"],["nitrato","trintão"],["tripulação","apicultora"],["coriza","zircão"],["copiar","pícaro"],["doloso","lodoso"],["evitar","vítrea"],["marciano","românica"],["medicar","dérmica"],["ocaso","socão"],["paternal","parental","pernalta"],["partir","tripar"],["policiar","pilórica"],["supercola","preclusão"],["radônio","inodora"],["tônica","tânico"],["fronteira","friorenta"],["acme","acém"],["antártico","antracito"],["arenoso","onerosa"],["perua","arpéu"],["carestia","cestaria","sectária"],["nítrico","citrino"],["edificação","deificação"],["deparar","drapear"],["destilação","estaladiço"],["doer","odre"],["gênio","ígneo"],["holerite","telheiro"],["incarnação","anacrônica"],["lavanda","vândala"],["maciço","cômica","micção"],["mandatória","mandatário"],["ritmo","mirto"],["socrático","acróstico"],["angola","agonal"],["mariana","amainar"],["angélico","negocial"],["apagar","garapa"],["ardósia","radiosa"],["celofane","encéfalo"],["comilão","moçoila"],["recordar","derrocar"],["margarida","diagramar"],["sindicato","distinção","dinástico"],["ingenuidade","genuinidade"],["premiar","imperar"],["irônico","onírico"],["missão","omissa"],["notinha","toninha"],["penitenciar","pertinência"],["restaurar","serratura"],["usurpar","supurar"],["artéria","arteira"],["correia","roceira"],["egocêntrica","geocêntrica"],["pacata","pataca"],["preceptora","perceptora"],["balada","abdalá"],["acento","tenção","cetona"],["âmbar","brama"],["cárcere","cercear","carecer"],["carência","cercania"],["catão","tacão"],["cenógrafo","necrófago"],["chope","poche"],["legato","galeto","látego","goleta"],["grato","trago","grota"],["tabular","labutar"],["natalino","lantânio"],["lutar","lutra"],["mania","mainá"],["simiano","simonia","miosina"],["piano","nipão"],["peneirar","perneira"],["trapézio","poetizar"],["pera","rapé","preá"],["ranhento","nortenha"],["sicário","siríaco"],["tântrico","contrita"],["dolosa","lodosa"],["inóspita","pitonisa"],["noticiosa","isotônica"],["sinaleira","salineira"],["acusação","causação"],["ímpia","aipim"],["âncora","arcano","canora","carona"],["padeira","apiedar"],["arapuca","carapau"],["asfalto","faltosa"],["belonave","benévola"],["rançoso","carnoso"],["clarear","lacerar"],["solução","oclusão","colusão"],["cópia","ocapi","picão"],["tocar","cotar","troca"],["tronco","cróton"],["metódico","demótico"],["grandão","dragona"],["espaço","escopa"],["lógica","gálico"],["garantir","gratinar"],["gerente","negrete","regente"],["incitar","citrina"],["lepra","rapel","pelar","peral"],["tálamo","matola"],["máximo","mixoma"],["moderna","meandro"],["nômade","moenda"],["tucumã","mutuca"],["petrel","peltre"],["sogra","sargo"],["sátiro","társio","risota"],["sótão","tosão"],["rançosa","carnosa"],["rábano","abonar"],["acionável","nivelação"],["caro","orca","coar","açor","arco","roca","roça"],["aguar","guará"],["litorânea","altaneiro"],["matéria","amerita"],["pião","ápio"],["operário","arpoeiro"],["rastrear","arrestar"],["bola","loba","boal"],["calórico","oricalco"],["corona","canoro"],["cobertura","carbureto"],["caneta","catena"],["cordeiro","corredio"],["estoica","esticão"],["teologia","etologia"],["fogueira","fagueiro"],["olfato","folato"],["gramínea","germania"],["paiol","pilão","pálio"],["rasgar","sagrar"],["retinal","trienal","letrina"],["solvência","vilanesco"],["tornar","tronar"],["vôlei","voile"],["algorítmica","logarítmica"],["sulina","ínsula"],["notícia","actínio"],["sapateiro","aeropista"],["cavalaria","alcaravia"],["entalar","enlatar","alentar"],["leviano","alevino"],["nódoa","ânodo"],["anterior","torneira","orientar","ternário"],["taurino","antúrio"],["argeliano","engaiolar"],["estar","áster"],["tirana","atinar"],["bandoleira","bandeirola"],["câimbra","cambiar"],["cardiomiopatia","miocardiopatia"],["elástica","catálise"],["cadela","celada"],["cifrão","cofiar"],["cinábrio","rabínico"],["concertar","concretar"],["conciso","cônscio"],["modelito","dolomite"],["manager","engrama"],["estalar","saltear"],["cego","geco"],["geminação","geomancia"],["história","histrião"],["inocentar","tencionar"],["metanol","omental"],["morar","romar"],["opositor","sorotipo"],["vapor","pavor","parvo","pravo"],["pasteleiro","periosteal"],["pauta","patuá"],["reparos","prosear"],["reclusão","ulcerosa"],["trepar","reptar"],["saveiro","erosiva"],["selva","sável"],["segunda","ugandês"],["pavorosa","vaporosa"],["retícula","telúrica"],["acoplar","caporal"],["doutra","adutor"],["farrear","aferrar"],["amaria","aimará"],["meridiano","ameríndio"],["sortear","artrose","terrosa"],["sacarose","asserção"],["cítara","atiçar","ártica","catira"],["latir","atril"],["boleira","baleiro"],["hábil","bilha"],["breu","urbe"],["caju","jacu"],["calera","lacear"],["carraça","carcará"],["encarar","carnear"],["chapeiro","choperia"],["lírica","ciliar"],["compadrio","compridão"],["tendão","dentão"],["doutrina","indutora"],["ébrio","érbio"],["egocêntrico","geocêntrico"],["enroscar","necrosar"],["eremita","eritema","emérita"],["estourar","tesourar"],["melia","liame"],["lícito","lítico"],["loro","olor"],["venoso","nevoso"],["notificação","tonificação"],["noivo","ovino"],["sínodo","sonido"],["sorveteria","sorveteira"],["contrária","tracionar"],["argelina","laríngea"],["venosa","nevosa"],["cantão","acanto"],["angu","nugá"],["insônia","asinino"],["botim","timbó"],["cédula","caldeu"],["camisão","mosaica"],["codeína","canídeo"],["satânico","canoísta"],["coisa","sócia","cisão","ciosa"],["coceira","coicear"],["cornete","cretone"],["cortesã","estocar","costear"],["romântica","cromatina"],["legatário","egolatria"],["emissor","remisso"],["umedecer","emudecer"],["estrepar","espertar"],["estame","meseta"],["estrato","estator"],["teólogo","etólogo"],["farol","flora","foral"],["germânio","gramíneo"],["mogo","gomo"],["imersão","mesário"],["longevo","vôngole"],["mariquice","quimérica"],["remendar","merendar"],["termologia","metrologia"],["mudar","mudra"],["navio","noiva","ovina"],["oleandro","rodoanel"],["porteira","parteiro","pretoria","trapeiro","prateiro"],["peitoral","pilotear"],["tapir","pitar"],["portal","plotar"],["corpulenta","porcentual"],["porteiro","tropeiro","pretório"],["septo","ptose"],["traqueal","quartela"],["sádico","sódica"],["sermão","seroma"],["osmótica","somático"],["torreta","trotear"],["aldina","ladina"],["ameríndia","meridiana"],["compositora","psicomotora"],["gueixa","exígua"],["suíça","súcia"],["divagação","advogacia"],["festão","aftose"],["agitar","garita"],["alarido","ordália"],["alterável","relatável"],["antão","átona"],["piranha","prainha","apinhar"],["aracnídeo","aracnoide"],["arpejos","espojar"],["octávia","atávico"],["sóbrio","brioso"],["coleira","caleiro"],["canalha","chalana"],["tracoma","cártamo"],["atenciosa","caseinato"],["cassar","crassa"],["rancheira","charneira"],["climão","málico"],["coronela","olécrano"],["doentio","odiento"],["edital","dileta"],["eternal","enteral"],["ermitão","mateiro"],["esgar","segar"],["espiar","espira"],["esqueiro","sequeiro"],["fonte","fento"],["filiação","oficiala"],["seringa","garnisé"],["negra","negar","grená"],["idolatria","dilatória"],["inanição","aniônica"],["lavrar","larvar"],["plioceno","licopeno"],["roleta","lotear"],["loteria","leitora","loteira"],["maré","mera","mear"],["monoamina","monomania"],["mutilar","ultimar"],["uretano","neutrão"],["palomita","polímata"],["poeirento","peritôneo"],["povoar","provão"],["solteira","tirolesa","setorial","saltério"],["tráfico","trófica"],["turismo","truísmo"],["vênia","nívea"],["basílica","silábica"],["cotidiana","diatônica"],["observância","absorvência"],["traição","açoitar","aórtica","tocaiar"],["narigão","agoniar"],["laminação","amoniacal"],["ruína","anuir","urina"],["apalpo","papola"],["palácio","apícola"],["ariranha","ararinha"],["alegórica","argiláceo"],["aritmético","citometria"],["lucrativo","avicultor"],["baderna","bandear"],["basílico","silábico"],["belarmino","bromelina"],["beluga","blague"],["boateiro","botoeira"],["bulir","buril"],["cacoete","cetáceo"],["caloteiro","coletoria"],["capitão","tapioca","atópica"],["porcina","caprino"],["carente","encetar"],["cortesão","castóreo"],["conceito","cetônico"],["chofer","chofre"],["sócio","cioso"],["citoplasma","plasmático"],["confeitar","nefrótica"],["palco","polca","copal"],["doceiro","coroide"],["costumeiro","ecoturismo"],["delito","dileto"],["disquete","desquite"],["modal","dólmã"],["leitor","élitro","trólei"],["palerma","empalar","palmear"],["emular","umeral"],["ensaio","eosina","anseio"],["erato","orate"],["térreo","eretor"],["esfriar","esfirra"],["pressão","esposar","sopesar"],["estore","órtese"],["resto","setor","estro","sorte"],["maestro","estroma"],["teoria","etário"],["etiquetar","queratite"],["garbo","gabro"],["guidão","gáudio"],["geometria","megatério"],["jinga","ginja"],["garfo","grafo"],["inhame","hemina"],["isotônico","noticioso"],["joli","jiló"],["malcriação","lacrimação"],["castela","lactase"],["ovulação","louvação"],["lupanar","planura"],["quetamina","maquineta"],["limpa","milpa"],["mítico","tímico"],["nerina","renina"],["voar","ovar"],["pão","poá"],["trineto","retinto"],["genitora","rigatone"],["septicemia","epistêmica"],["usurpação","supuração"],["tatra","tartã"],["fruteira","turfeira"],["vitrola","volitar"],["sacola","calosa"],["precursora","percursora"],["marcial","aclimar"],["adaptação","patacoada"],["latoeiro","aerólito"],["carago","agraço"],["ligadura","alguidar"],["lamúria","alumiar"],["levitar","alvitre"],["amônia","anomia"],["apoiar","aporia"],["apronte","paterno","trépano","pontear"],["sertão","aresto"],["artesiana","artesania"],["desertora","artrodese"],["tesoura","austero","tesauro"],["autor","truão"],["baiacu","baiuca"],["beiçudo","cuboide"],["víbora","bravio","obviar"],["arcaica","caiçara"],["cometa","camote"],["capotar","captora"],["radiográfica","cardiografia"],["cenografia","necrofagia"],["cerva","cevar"],["pachorra","chaparro"],["confraria","fracionar"],["drástico","cristado"],["pirarucu","curupira"],["declinação","calcedônia"],["decorar","credora"],["edificar","deificar"],["detonação","denotação"],["sacerdote","desacerto"],["elementar","remelenta"],["matinée","emetina"],["mecônio","mioceno","encômio"],["mesentério","entremeios","sementeiro"],["nexo","enxó"],["periódica","picadeiro","epicárdio"],["errata","ratear"],["escapar","espaçar","sapecar"],["escudeira","escuderia"],["samplear","espalmar"],["frutão","fautor"],["infra","finar"],["folgar","golfar"],["garrão","garoar"],["magnólia","gomalina"],["gonorreia","organeiro"],["hansa","sanha"],["insânia","asinina"],["caluniosa","lucasiano","insulação"],["internação","cantoneira"],["valentino","levantino"],["relativo","vetorial","levirato"],["limiar","miliar"],["marreca","macerar"],["nivelar","veranil"],["longa","nogal"],["nortear","tornear"],["pacu","puçá"],["piana","paina"],["polar","palor"],["sepultar","palustre"],["papear","rapapé"],["parasítico","piscatória"],["tapear","tapera","patear"],["pérsio","pirose"],["primogênita","pigmentário"],["perigosa","preságio"],["surpresa","pressura"],["psicodélica","psicadélico"],["turquesa","questura"],["reator","rotear","terrão"],["sensório","resinoso"],["sinalização","salinização"],["sapatear","separata"],["satírico","triásico"],["tirar","trair","triar"],["tripsina","prístina"],["verônica","veranico"],["brotoeja","objetora"],["actina","tânica"],["arredia","erradia"],["cerâmica","racêmica"],["valentina","levantina"],["matar","trama"],["conta","canto"],["esperar","represa"],["chamar","marcha"],["estrada","desatar"],["sentar","tensar","transe"],["cantar","tranca","trança"],["silêncio","silicone"],["asco","caso","saco"],["gato","gota","toga"],["calo","cola","laço"],["como","moço"],["canal","lança"],["leva","vale","vela"],["mate","meta","tema"],["domo","modo"],["rosal","solar"],["rosto","torso"],["torno","trono"],["grito","trigo"],["doar","roda"],["cava","vaca"],["casa","saca"],["seta","tesa"],["cedo","doce"],["sabor","sobra"],["pasto","posta"],["pote","tope"],["nota","tona"],["piar","pira","ripa"],["pane","pena"],["quilate","tequila"],["berço","cobre"],["perfeito","prefeito"],["ema","mãe"],["catador","cortada"],["soluço","óculos"],["gerador","regador"],["lhama","malha"],["malte","metal"],["porto","tropo"],["frase","fresa"],["cardo","corda"],["presente","serpente"],["trova","votar"],["alegar","galera"],["operar","reparo"],["ruin","unir"],["ira","ria"],["dia","ida"],["rês","ser"],["moto","tomo"],["peso","pose"],["salva","valsa"],["fruto","furto"],["torta","trato"],["capote","pacote"],["par","rap"]];
+const LEVEL='1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111122222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222221111111111111111111111111111111111111111111111111111111111';
+let BOARD=25,ERR=[],AMP=[];
+const COLORS=['#ff8a1f','#2f6fe0','#d8343f','#c94dff','#16a05a','#ffd23f','#00b8a9','#8a5a2b','#e83e8c','#5b6b7a','#1b1b1b','#7fd1ff','#9acd32','#ff6f61','#4b0082','#ffffff','#b8860b','#ff99cc','#006d77','#a0522d'];
+function cardInfo(ws){
+  const letters=plain(ws[0]).toUpperCase().split('');
+  const cc=ws.filter(w=>/ç/i.test(w)).length;
+  const acc=[];if(ws.some(w=>/[áéíóú]/i.test(w)))acc.push('´');if(ws.some(w=>/[âêô]/i.test(w)))acc.push('^');if(ws.some(w=>/[ãõ]/i.test(w)))acc.push('~');if(ws.some(w=>/à/i.test(w)))acc.push('`');
+  const nacc=ws.filter(w=>/[áéíóúâêôãõà]/i.test(w)).length;
+  return{letters,cc,acc,nacc};
+}
+
+let entryKey=null;
+let draft=loadL('an-draft')||{names:['Jogador 1','Jogador 2','Jogador 3','Jogador 4'],mode:'cel',secs:120,sound:'sirene'};if(!draft.board)draft.board=25;
+let S=null,mode=null,code=null,me=null,ref=null,unsub=null,writing=false,pending=false,db=null,dbState='loading',setupMode='db',screen='home',myHost=null;
+let myWords=[],myRound=null,ansSubs=[],ans={},saveT=null,watchKey=null;
+
+/* ---------- som ---------- */
+let ac=null;
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f,t0,d,v=.5){if(!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(ac.destination);const t=ac.currentTime+t0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.setValueAtTime(v,t+d-.03);g.gain.linearRampToValueAtTime(0,t+d);o.start(t);o.stop(t+d)}catch(e){}}
+let comp=null;
+function out(){if(!ac)return null;if(!comp){try{comp=ac.createDynamicsCompressor();comp.threshold.value=-30;comp.knee.value=0;comp.ratio.value=12;comp.attack.value=0;comp.release.value=.1;const g=ac.createGain();g.gain.value=2.2;comp.connect(g);g.connect(ac.destination)}catch(e){comp=ac.destination}}return comp}
+const SOUNDS={sirene:'🚨 Sirene',buzina:'📯 Buzina',campainha:'🔔 Campainha de escola',apito:'😗 Apito de juiz',digital:'⏰ Despertador digital',gongo:'🥁 Gongo',fanfarra:'🎺 Fanfarra'};
+function osc(type,f,t0,d,v,dst,ramp){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(ramp)ramp(o.frequency,t0);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.015);g.gain.setValueAtTime(v,t0+d-.04);g.gain.linearRampToValueAtTime(0,t0+d);o.connect(g);g.connect(dst);o.start(t0);o.stop(t0+d+.02);return{o,g}}
+function playSound(name){if(!ac)return;try{const dst=out(),t=ac.currentTime;
+  if(name==='buzina'){for(let k=0;k<3;k++){const t0=t+k*.7,d=k<2?.45:1.1;osc('sawtooth',233,t0,d,1,dst);osc('sawtooth',294,t0,d,.9,dst);osc('square',117,t0,d,.6,dst)}}
+  else if(name==='campainha'){for(let k=0;k<48;k++)osc('square',k%2?988:1175,t+k*.05,.045,1,dst)}
+  else if(name==='apito'){[[0,.18],[.28,.18],[.56,1.1]].forEach(([a,d])=>{const r=osc('sine',2900,t+a,d,1,dst);const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=28;lg.gain.value=180;l.connect(lg);lg.connect(r.o.frequency);l.start(t+a);l.stop(t+a+d)})}
+  else if(name==='digital'){for(let g=0;g<4;g++)for(let k=0;k<4;k++)osc('square',2050,t+g*.7+k*.12,.08,1,dst)}
+  else if(name==='gongo'){[110,220,331,442,587].forEach((f,i)=>{const o=ac.createOscillator(),gn=ac.createGain();o.type='sine';o.frequency.value=f*(1+i*.003);gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(1/(i+1),t+.02);gn.gain.exponentialRampToValueAtTime(.001,t+3.2);o.connect(gn);gn.connect(dst);o.start(t);o.stop(t+3.3)})}
+  else if(name==='fanfarra'){[[523,0,.16],[659,.18,.16],[784,.36,.16],[1047,.54,.7],[784,1.3,.16],[1047,1.48,.9]].forEach(([f,a,d])=>{osc('sawtooth',f,t+a,d,.9,dst);osc('square',f/2,t+a,d,.5,dst)})}
+  else{for(let k=0;k<4;k++){for(const type of ['sawtooth','square']){osc(type,650,t+k*.75,.72,1,dst,(fr,t0)=>{fr.linearRampToValueAtTime(1500,t0+.35);fr.linearRampToValueAtTime(650,t0+.7)})}}}
+}catch(e){}}
+function alarm(){playSound((S&&S.sound)||draft.sound||'sirene');try{navigator.vibrate&&navigator.vibrate([500,150,500,150,800])}catch(e){}}
+
+let wl=null;async function wake(){try{if('wakeLock'in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&screen==='game')wake()});
+document.addEventListener('pointerdown',unlock,{passive:true});
+
+function go(s){screen=s;for(const k of ['home','setup','pick','game'])$(k).hidden=k!==s;if(s==='game')wake();window.scrollTo(0,0)}
+
+/* ---------- conexão: Firebase (site) ou Claude (prévia) ---------- */
+(async()=>{
+  try{const cfg=window.FIREBASE_CONFIG;if(cfg&&cfg.apiKey&&window.firebase){firebase.initializeApp(cfg);const fs=firebase.firestore();db={doc:p=>fs.doc(p)}}}catch(e){db=null}
+  if(!db){let t;try{const p=(window.claude&&window.claude.use)?window.claude.use('db'):Promise.resolve(null);db=await Promise.race([p,new Promise(r=>t=setTimeout(()=>r(null),20000))])}catch(e){db=null}clearTimeout(t)}
+  dbState=db?'ok':'off';renderHome();
+  const qm=new URLSearchParams(location.search).get('mesa');
+  if(qm&&db&&/^[A-Za-z]{4}$/.test(qm)){history.replaceState(null,'',location.pathname);attach(qm.toUpperCase())}
+})();
+
+function renderHome(){
+  $('dbStat').textContent=dbState==='loading'?'Conectando ao modo online…':dbState==='ok'?'✓ Online: cada jogador usa o próprio celular.':'Modo online indisponível. Dá para jogar com papel e um celular só.';
+  $('bNew').disabled=$('bJoin').disabled=dbState!=='ok';
+  const last=loadL('an-code');
+  $('bBack').hidden=!(last&&dbState==='ok');if(last)$('bBack').textContent='Voltar à mesa '+last;
+  $('bLocalBack').hidden=!loadL('an-local');
+}
+$('bNew').onclick=()=>{setupMode='db';go('setup');renderSetup()};
+$('bLocal').onclick=()=>{setupMode='local';go('setup');renderSetup()};
+$('bLocalBack').onclick=()=>{S=loadL('an-local');if(!S)return;mode='local';me=null;go('game');render()};
+$('bJoin').onclick=()=>{const c=$('joinCode').value.trim().toUpperCase();if(c.length!==4)return toast('Digite o código de 4 letras.');attach(c)};
+$('bBack').onclick=()=>{const c=loadL('an-code');if(c)attach(c)};
+
+function attach(c){
+  if(!db)return;
+  if(unsub){try{unsub()}catch(e){}unsub=null}
+  mode='db';code=c;ref=db.doc('anagrama/'+c);me=loadL('an-me-'+c);myHost=loadL('an-host-'+c);S=null;
+  const sv=loadL('an-words-'+c);if(sv){myWords=sv.w;myRound=sv.r}
+  toast('Abrindo mesa '+c+'…');
+  let got=false;const t=setTimeout(()=>{if(!got){toast('Não consegui abrir a mesa. Verifique o código e a internet.');go('home');renderHome()}},10000);
+  try{
+    unsub=ref.onSnapshot(snap=>{
+      if(!snap.exists){if(!(snap.metadata&&snap.metadata.fromCache)){got=true;clearTimeout(t);toast('Mesa '+c+' não encontrada.');go('home');renderHome()}return}
+      got=true;clearTimeout(t);
+      const d=J(snap.data());
+      if(writing&&S&&(d.rev||0)<(S.rev||0))return;
+      const prev=S?{stage:S.stage,locked:S.locked}:null;S=d;saveL('an-code',c);
+      if(me==null||me>=S.players.length){if(screen!=='pick')go('pick');renderPick();return}
+      if(prev&&prev.stage==='play'&&S.stage==='review'){flushWords(true);if(alarmed!==roundKey()){alarmed=roundKey();alarm()}}
+      else if(prev&&!prev.locked&&S.locked){if(!canGoOn()){flushWords(true);if(alarmed!=='s'+roundKey()){alarmed='s'+roundKey();alarm()}}else{beep(660,0,.15,.6);beep(880,.18,.2,.6)}}
+      if(screen!=='game')go('game');render();
+    },()=>{clearTimeout(t);toast('Sem acesso à mesa. Verifique a internet.');go('home');renderHome()});
+  }catch(e){clearTimeout(t);toast('Falha ao conectar.');go('home')}
+}
+
+/* ---------- configuração ---------- */
+function renderSetup(){
+  const loc=setupMode==='local';if(loc)draft.mode='papel';
+  $('setupSub').textContent=loc?'Cada um escreve no papel; este celular mostra a carta, cronometra e move os peões.':'Cria um código para os outros celulares entrarem';
+  $('cMode').hidden=loc;
+  $('mCel').setAttribute('aria-pressed',draft.mode==='cel');$('mPapel').setAttribute('aria-pressed',draft.mode==='papel');
+  $('modeNote').textContent=draft.mode==='cel'?'Cada jogador digita as palavras no celular e o jogo corrige sozinho: acento e ortografia contam.':'A carta aparece no celular de todos; cada um escreve no papel. No fim, o anfitrião marca os acertos e erros de cada jogador.';
+  $('pcount').textContent=`Jogadores (${draft.names.length}/20)`;
+  $('plist').innerHTML=draft.names.map((n,i)=>`<div class="row"><span class="dotc" style="background:${COLORS[i%20]}"></span><input data-i="${i}" value="${esc(n)}" placeholder="Nome" autocomplete="off"><button class="sq" data-up="${i}" aria-label="Subir" ${i?'':'disabled'}>↑</button><button class="sq" data-del="${i}" aria-label="Remover" ${draft.names.length>1?'':'disabled'}>✕</button></div>`).join('');
+  $('addP').disabled=draft.names.length>=20;
+  const m=Math.floor(draft.secs/60),s=draft.secs%60;$('vsecs').textContent=m+':'+String(s).padStart(2,'0');$('vboard').textContent=draft.board||25;$('lv1').setAttribute('aria-pressed',(draft.level||1)===1);$('lv2').setAttribute('aria-pressed',draft.level===2);$('lvNote').textContent=draft.level===2?'Todas as '+CARDS.length+' cartas, incluindo palavras pouco usadas.':LEVEL.split('').filter(x=>x==='1').length+' cartas só com palavras comuns.';
+  $('sndList').innerHTML=Object.entries(SOUNDS).map(([k,v])=>`<div class="snd"><button class="pick" data-snd="${k}" aria-pressed="${draft.sound===k}">${v}${draft.sound===k?' ✓':''}</button><button class="sp" data-play="${k}" aria-label="Ouvir">▶</button></div>`).join('');
+  $('start').textContent=loc?'Começar partida':'Criar mesa';
+}
+$('lv1').onclick=()=>{draft.level=1;saveL('an-draft',draft);renderSetup()};$('lv2').onclick=()=>{draft.level=2;saveL('an-draft',draft);renderSetup()};
+$('mCel').onclick=()=>{draft.mode='cel';saveL('an-draft',draft);renderSetup()};
+$('mPapel').onclick=()=>{draft.mode='papel';saveL('an-draft',draft);renderSetup()};
+$('plist').addEventListener('input',e=>{const i=e.target.dataset.i;if(i!==undefined){draft.names[i]=e.target.value;saveL('an-draft',draft)}});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del!==undefined)draft.names.splice(+b.dataset.del,1);
+  if(b.dataset.up!==undefined){const i=+b.dataset.up;[draft.names[i-1],draft.names[i]]=[draft.names[i],draft.names[i-1]]}
+  saveL('an-draft',draft);renderSetup()});
+$('addP').onclick=()=>{draft.names.push('Jogador '+(draft.names.length+1));saveL('an-draft',draft);renderSetup()};
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;if(b.dataset.s==='board')draft.board=Math.min(50,Math.max(15,(draft.board||25)+d));else draft.secs=Math.min(600,Math.max(30,draft.secs+d));saveL('an-draft',draft);renderSetup()});
+$('sndList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unlock();if(b.dataset.play){playSound(b.dataset.play);return}if(b.dataset.snd){draft.sound=b.dataset.snd;saveL('an-draft',draft);playSound(draft.sound);renderSetup()}});
+$('setupCancel').onclick=()=>{go('home');renderHome()};
+$('bOpts').onclick=()=>{$('gOpts').hidden=!$('gOpts').hidden;renderOpts();if(!$('gOpts').hidden)$('gOpts').scrollIntoView({behavior:'smooth',block:'start'})};
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;commit(s=>{s.secs=Math.min(600,Math.max(30,s.secs+d))})});
+$('glv1').onclick=()=>commit(s=>{s.level=1});$('glv2').onclick=()=>commit(s=>{s.level=2});
+$('gSnd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;unlock();if(b.dataset.play){playSound(b.dataset.play);return}if(b.dataset.gs){playSound(b.dataset.gs);commit(s=>{s.sound=b.dataset.gs})}});
+$('entry').onsubmit=e=>{e.preventDefault();addWord()};
+$('wIn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();addWord()}});
+
+function newState(names,cfg,host){
+  return{v:1,mode:cfg.mode,secs:cfg.secs,sound:cfg.sound||'sirene',board:cfg.board||25,level:cfg.level||1,hostKey:host,players:names.map(n=>({name:n,pos:0})),
+    stage:'lobby',round:1,card:null,usedC:[],deadline:null,pausedLeft:null,stopBy:null,locked:false,extra:[],finished:[],inv:{},learned:{},qa:[],qe:[],qconf:[],okp:[],lastMove:null,history:[],winner:null,autoAt:null,log:[],hist:[],rev:1};
+}
+$('start').onclick=async()=>{
+  unlock();
+  const names=draft.names.map((n,i)=>n.trim()||'Jogador '+(i+1));
+  if(setupMode==='local'){mode='local';me=null;S=newState(names,{...draft,mode:'papel'},null);saveL('an-local',S);go('game');render();return}
+  if(!db)return toast('Modo online indisponível.');
+  $('start').disabled=true;
+  try{
+    const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;
+    for(let k=0;k<6;k++){c=Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('');const s=await db.doc('anagrama/'+c).get();if(!s.exists)break}
+    const hk=Math.random().toString(36).slice(2,12);
+    await db.doc('anagrama/'+c).set(newState(names,draft,hk));
+    saveL('an-me-'+c,null);saveL('an-host-'+c,hk);attach(c);
+  }catch(e){toast('Não consegui criar a mesa. Tente de novo.')}
+  $('start').disabled=false;
+};
+
+/* ---------- quem é você ---------- */
+function renderPick(){
+  $('pickCode').textContent=code;
+  $('picks').innerHTML=S.players.map((p,i)=>`<button data-me="${i}"></button>`).join('')+'<button data-me="-1" style="font-weight:600;font-size:16px">Só acompanhar</button>';
+  [...$('picks').querySelectorAll('[data-me]')].forEach(b=>{const i=+b.dataset.me;if(i>=0)b.textContent=S.players[i].name});
+}
+$('picks').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;unlock();me=+b.dataset.me;saveL('an-me-'+code,me);go('game');render()});
+$('swap').onclick=()=>{if(mode==='db'){go('pick');renderPick()}};
+
+/* ---------- estado compartilhado ---------- */
+const nm=i=>S.players[i]?S.players[i].name:'?';
+const isHost=()=>!!S&&(mode==='local'||!S.hostKey||myHost===S.hostKey);
+const cel=()=>S.mode==='cel'&&mode==='db';
+const roundKey=()=>S.round+':'+(S.card?S.card.id:'');
+function addLog(s,t){s.log.unshift(t);if(s.log.length>30)s.log.length=30}
+function leftOf(s){if(s.pausedLeft!=null)return s.pausedLeft;if(!s.deadline)return 0;return Math.max(0,(s.deadline-Date.now())/1000)}
+function commit(fn){
+  if(!S)return;const n=J(S),h=J(S);delete h.hist;syncBoard(n);
+  n.hist=[...(S.hist||[]),JSON.stringify(h)].slice(-6);
+  fn(n);n.rev=(S.rev||0)+1;S=n;render();persist();
+}
+function persist(){
+  if(mode==='local'){saveL('an-local',S);return}
+  if(!ref)return;if(writing){pending=true;return}
+  writing=true;
+  ref.set(J(S)).then(()=>{writing=false;if(pending){pending=false;persist()}}).catch(()=>{writing=false;pending=false;toast('Falha ao salvar. Verifique a internet.')});
+}
+
+/* ---------- rodada ---------- */
+function draw(){if(!isHost())return;unlock();commit(s=>{
+  const all=CARDS.map((c,i)=>i).filter(i=>(s.level||1)===2||LEVEL[i]==='1');let pool=all.filter(i=>!s.usedC.includes(i));if(!pool.length){s.usedC=[];pool=all}
+  const id=pool[Math.floor(Math.random()*pool.length)];s.usedC.push(id);
+  const info=cardInfo(CARDS[id]);let L=shuffle(info.letters.slice());
+  const words=CARDS[id].map(plain);for(let k=0;k<10&&words.includes(L.join('').toLowerCase());k++)L=shuffle(L);
+  s.card={id,letters:L.join(''),n:CARDS[id].length,cc:info.cc,acc:info.acc,nacc:info.nacc};
+  s.startPos=s.players.map(p=>p.pos);
+  s.amp=s.players.map((p,i)=>i).filter(i=>AMP.includes(s.players[i].pos));
+  s.deadline=Date.now()+s.secs*1000;s.pausedLeft=null;s.stopBy=null;s.locked=false;s.extra=[];s.finished=[];s.inv={};
+  s.qa=s.players.map(()=>0);s.qe=s.players.map(()=>0);s.qconf=[];s.okp=[];s.autoAt=null;s.lastMove=null;s.stage='play';
+  addLog(s,`Rodada ${s.round}: carta com ${s.card.n} palavras`);
+})}
+function closeRound(s,reason){s.stage='review';s.reason=reason;s.deadline=null;s.pausedLeft=null;s.locked=false;addLog(s,reason)}
+function endRound(reason){commit(s=>{if(s.stage!=='play')return;closeRound(s,reason)})}
+function canGoOn(){return !!S&&S.locked&&(mode==='local'?(S.extra||[]).length>0:(S.extra||[]).includes(me)&&!(S.finished||[]).includes(me))}
+function stop(){
+  if(!S||S.stage!=='play'||S.locked)return;
+  const who=mode==='db'&&me>=0?me:null;
+  if(mode==='db'&&(me==null||me<0))return;
+  flushWords(true);
+  commit(s=>{if(s.stage!=='play'||s.locked)return;s.stopBy=who;
+    const extra=(s.amp||[]).filter(i=>i!==who);
+    const msg=`🛑 STOP${who!=null?' de '+nm(who):''}!`;
+    if(extra.length){s.locked=true;s.extra=extra;s.finished=[];addLog(s,`${msg} ${extra.map(nm).join(' e ')} está${extra.length>1?'ão':''} na ampulheta e continua${extra.length>1?'m':''} até o tempo acabar.`)}
+    else closeRound(s,msg)});
+  if(mode==='local'&&!S.locked)alarm();
+}
+function finishExtra(){if(mode==='local'){commit(s=>{if(s.locked)closeRound(s,'Quem estava na ampulheta terminou.')});alarm();return}if(me==null||me<0)return;flushWords(true);commit(s=>{if(!s.locked||!s.extra.includes(me)||s.finished.includes(me))return;s.finished.push(me);if(s.extra.every(i=>s.finished.includes(i)))closeRound(s,'Quem estava na ampulheta terminou.')})}
+function pause(){if(!isHost())return;commit(s=>{if(s.stage!=='play')return;if(s.pausedLeft!=null){s.deadline=Date.now()+s.pausedLeft*1000;s.pausedLeft=null}else{s.pausedLeft=leftOf(s);s.deadline=null}})}
+
+/* palavras do próprio celular */
+function ensureMyRound(){if(!S)return;const k=roundKey();if(myRound!==k){myRound=k;myWords=[];saveL('an-words-'+code,{r:myRound,w:myWords})}}
+function flushWords(now){
+  if(mode!=='db'||me==null||me<0||!S||!S.card)return;
+  saveL('an-words-'+code,{r:myRound,w:myWords});clearTimeout(saveT);
+  const doIt=()=>{try{db.doc('anagrama/'+code+'/r/'+me).set({k:roundKey(),w:myWords.slice(0,40)})}catch(e){}};
+  if(now)doIt();else saveT=setTimeout(doIt,500);
+}
+function addWord(){const inp=$('wIn');if(!inp||inp.disabled)return;const w=exact(inp.value);if(!w)return;
+  if(plain(w).replace(/\s/g,'').split('').sort().join('')!==S.card.letters.toLowerCase().split('').sort().join('')){toast('Use todas as letras da carta, uma vez cada.');return}
+  if(myWords.some(x=>exact(x)===w)){toast('Você já escreveu essa palavra.');inp.value='';return}
+  myWords.push(w);inp.value='';flushWords(false);render();inp.focus()}
+function delWord(i){myWords.splice(i,1);flushWords(false);render()}
+function watchAnswers(on){
+  const key=on&&mode==='db'?code+':'+roundKey():null;if(key===watchKey)return;watchKey=key;
+  ansSubs.forEach(u=>{try{u()}catch(e){}});ansSubs=[];
+  if(!on||mode!=='db')return;
+  S.players.forEach((p,i)=>{try{ansSubs.push(db.doc('anagrama/'+code+'/r/'+i).onSnapshot(sn=>{ans[i]=sn.exists?J(sn.data()):null;if(S&&S.stage==='review')render()}))}catch(e){}});
+}
+const wordsOf=i=>{const d=ans[i];return d&&d.k===roundKey()?d.w:null};
+const validSet=s=>new Set([...CARDS[s.card.id].map(exact),...((s.learned||{})[s.card.id]||[])]);
+function judgeCel(s){const V=validSet(s);return s.players.map((p,i)=>{const w=wordsOf(i)||[];let ok=0,bad=0;const det=w.map(x=>{const k=i+'|'+x;let v=V.has(exact(x));if(s.inv[k]!=null)v=s.inv[k];v?ok++:bad++;return{w:x,v,k}});return{ok,bad,det,sent:!!wordsOf(i)}})}
+function moveOf(s,i,ok,bad){
+  const start=s.startPos?s.startPos[i]:s.players[i].pos;
+  if(s.stopBy===i&&bad>0){let b=0;for(const e of ERR)if(e<start)b=e;return{to:b,why:'errou depois de dar STOP: volta para a casa de erro'}}
+  const shield=ERR.includes(start);const d=ok-(shield?0:bad);
+  return{to:Math.max(0,Math.min(BOARD,start+d)),why:shield&&bad?'estava na casa ERRO: erros não contam':''};
+}
+function applyRound(s){
+  const res=s.mode==='cel'&&mode==='db'?judgeCel(s).map(r=>({ok:r.ok,bad:r.bad})):s.players.map((p,i)=>({ok:s.qa[i]||0,bad:s.qe[i]||0}));
+  const moves=s.players.map((p,i)=>{const m=moveOf(s,i,res[i].ok,res[i].bad);const from=s.startPos?s.startPos[i]:p.pos;p.pos=m.to;return{from,to:m.to,ok:res[i].ok,bad:res[i].bad,why:m.why}});
+  s.lastMove=moves;
+  s.history.push({round:s.round,card:s.card.id,moves});
+  addLog(s,`Rodada ${s.round}: `+moves.map((m,i)=>`${nm(i)} ${m.to-m.from>=0?'+':''}${m.to-m.from}`).join(', '));
+  const done=s.players.map((p,i)=>i).filter(i=>s.players[i].pos>=BOARD);
+  if(done.length){const best=Math.max(...done.map(i=>moves[i].ok));s.winner=done.filter(i=>moves[i].ok===best);s.stage='end';addLog(s,`🏆 ${s.winner.map(nm).join(' e ')} chegou ao fim!`)}
+  else{s.round++;s.stage='lobby';s.autoAt=Date.now()+8000}
+  s.card=null;s.qa=[];s.qe=[];s.qconf=[];s.okp=[];s.inv={};
+}
+function confirmRound(){if(!isHost())return;commit(s=>{if(s.stage==='review')applyRound(s)})}
+function okMine(){if(me==null||me<0)return;commit(s=>{if(s.stage!=='review')return;s.okp=s.okp||[];if(!s.okp.includes(me))s.okp.push(me);if(s.players.every((p,i)=>s.okp.includes(i)))applyRound(s)})}
+function toggleInv(k,cur){if(!isHost())return;commit(s=>{s.inv[k]=!cur;const w=exact(k.split('|').slice(1).join('|'));s.learned=s.learned||{};const L=s.learned[s.card.id]=s.learned[s.card.id]||[];if(!cur){if(!CARDS[s.card.id].map(exact).includes(w)&&!L.includes(w)){L.push(w);addLog(s,`“${w}” aceita pelo anfitrião`)}}else s.learned[s.card.id]=L.filter(x=>x!==w)})}
+const scorer=i=>(i+1)%S.players.length;
+function canQ(i){return mode==='local'||isHost()}
+function qAdd(i,f,d){if(!canQ(i))return;commit(s=>{s[f][i]=Math.max(0,(s[f][i]||0)+d)})}
+function qConfirm(i){if(me!==scorer(i))return;commit(s=>{s.qconf=s.qconf||[];s.qconf[i]=true;addLog(s,`${nm(me)} confirmou ${nm(i)}: ${s.qa[i]||0} acerto(s), ${s.qe[i]||0} erro(s)`);if(s.players.every((p,j)=>s.qconf[j]))applyRound(s)})}
+
+/* relógio */
+let alarmed=null,lastPop=null,drawing=false;
+setInterval(()=>{
+  if(screen==='game'&&S&&S.stage==='lobby'&&S.autoAt){const r=Math.max(0,Math.ceil((S.autoAt-Date.now())/1000));const c=$('cd');if(c)c.textContent=r+' s';if(r<=0&&isHost()&&!drawing){drawing=true;draw();setTimeout(()=>drawing=false,3000)}}
+  if(screen!=='game'||!S||S.stage!=='play')return;
+  if(S.deadline&&S.pausedLeft==null&&Date.now()>=S.deadline&&alarmed!==roundKey()){alarmed=roundKey();alarm();flushWords(true);if(isHost())endRound('⏰ Tempo esgotado!')}
+  drawClock();
+},250);
+function drawClock(){const el=$('clk');if(!el)return;const L=leftOf(S),s=Math.ceil(L);el.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');el.className='clock'+(s<=0?' over':s<=15?' warn':'');const b=$('clkBar');if(b)b.style.width=Math.max(0,L/S.secs*100)+'%';const p=$('bPause');if(p)p.textContent=S.pausedLeft!=null?'▶ Seguir':'⏸ Pausar'}
+
+/* ---------- tela ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function cardHTML(c,pop,o){o=o||{};
+  const R=rng((c.id+1)*7919+(S?S.round:1)*104729),L=c.letters.split('').map(x=>[R(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),n=L.length;
+  if(o.big){
+    const cw=Math.max(200,Math.min(innerWidth,560)-16),ch=Math.max(200,innerHeight-170);let best=1,bs=0;
+    for(let p=1;p<=n;p++){const rows=Math.ceil(n/p),s=Math.min(cw*.86/p/1.14,ch*.7/rows/1.18);if(s>bs){bs=s;best=p}}
+    const per=best,rows=Math.ceil(n/per),W=`min(${(86/per/1.14).toFixed(2)}cqw,${(70/rows/1.18).toFixed(2)}cqh)`;
+    const tiles=o.hide?`<div class="hid">STOP!<small>As letras sumiram</small></div>`:L.map((ch2,k)=>{const r=Math.floor(k/per),inRow=Math.min(per,n-r*per),j=k-r*per,rot=Math.round((R()-.5)*10);
+      return `<span class="lt${pop?' pop':''}" style="left:calc(50% + ${((j-(inRow-1)/2)*1.14).toFixed(2)} * ${W});top:calc(54% + ${((r-(rows-1)/2)*1.18).toFixed(2)} * ${W});width:${W};height:${W};font-size:calc(.68 * ${W});transform:translate(-50%,-50%) rotate(${rot}deg);animation-delay:${k*55}ms">${esc(ch2)}</span>`}).join('');
+    return `<div class="pcard big" aria-label="${o.hide?'Letras escondidas':'Carta com as letras '+esc(L.join(' '))}"><span class="num">${c.n}</span>${tiles}${symHTML(c)}</div>`;
+  }
+  const per=n<=5?n:Math.ceil(n/Math.ceil(n/5)),rows=Math.ceil(n/per);
+  const w=Math.min(17,84/per-2.4),gap=Math.min(3,(88-per*w)/Math.max(1,per-1));
+  const rowY=rows===1?[54]:rows===2?[42,69]:[33,55,77];
+  const item=(ch,k)=>{const r=Math.floor(k/per),inRow=Math.min(per,n-r*per),j=k-r*per;
+    const x=50+(j-(inRow-1)/2)*(w+gap)+(R()-.5)*1.5,y=rowY[r]+(R()-.5)*(rows>1?3:7),rot=Math.round((R()-.5)*14);
+    return `<span class="lt${pop?' pop':''}" style="left:${x}%;top:${y}%;width:${w}cqw;height:${w}cqw;font-size:${w*.7}cqw;transform:translate(-50%,-50%) rotate(${rot}deg);animation-delay:${k*55}ms">${esc(ch)}</span>`};
+  const tiles=o.hide?`<div class="hid">STOP!<small>As letras sumiram</small></div>`:L.map((l,i)=>item(l,i)).join('');
+  return `<div class="pcard" aria-label="${o.hide?'Letras escondidas':'Carta com as letras '+esc(L.join(' '))}"><span class="num">${c.n}</span>${tiles}${symHTML(c)}</div>`;
+}
+function symHTML(c){const on=k=>k==='Ç'?c.cc>0:c.acc.includes(k);
+  return `<div class="syms" aria-label="Símbolos da carta">${['Ç','´','^','~','`'].map(k=>`<span class="${on(k)?'on':''}" title="${k==='Ç'?'Ç':k==='´'?'acento agudo':k==='^'?'acento circunflexo':k==='~'?'til':'crase'}">${k}</span>`).join('')}</div>`;
+}
+function answersHTML(id){
+  const extra=((S.learned||{})[id]||[]);
+  return `<div class="acard"><div class="rib">ANAGRAMAS</div><ol>${CARDS[id].map(w=>`<li>${esc(w)}</li>`).join('')}${extra.map(w=>`<li class="extra">${esc(w)}</li>`).join('')}</ol></div>`;
+}
+function render(){
+  if(!S||screen!=='game')return;syncBoard(S);
+  $('swap').hidden=$('inv2').hidden=mode!=='db';
+  $('meInfo').innerHTML=mode==='db'?`Mesa <b>${esc(code)}</b> · ${me>=0?'Você: <b>'+esc(nm(me))+'</b>':'Acompanhando'}`:'<b>Anagramas</b> · papel e um celular';
+  watchAnswers(S.stage==='review'&&S.mode==='cel');
+  const st=$('stage');let h='',h2='',big=false,showEntry=false,entryRO=false;
+  if(S.stage==='lobby'){
+    h=`<div class="card" style="text-align:center"><div class="lbl">Rodada ${S.round}</div><div style="font-size:24px;font-weight:900;margin:6px 0 14px">${S.autoAt?'Próxima carta em <span id="cd"></span>':isHost()?'Pronto para virar a carta?':'Aguardando o anfitrião virar a carta'}</div>${isHost()?`<button class="go" id="bDraw">🃏 ${S.autoAt?'Virar agora':'Virar a carta'}</button>`:''}</div>`;
+    if(S.lastMove)h+=`<div class="card"><div class="lbl">Última rodada</div>${S.lastMove.map((m,i)=>`<div class="res"><b style="flex:1">${esc(nm(i))}</b><span class="tag t-ok">${m.ok} ✓</span><span class="tag t-x">${m.bad} ✗</span><b>${m.to-m.from>=0?'+':''}${m.to-m.from}</b></div>${m.why?`<div class="lbl" style="margin:-4px 0 4px">${esc(m.why)}</div>`:''}`).join('')}</div>`;
+  }else if(S.stage==='play'){
+    const pop=lastPop!==roundKey();if(pop){lastPop=roundKey();beep(660,0,.08,.3);beep(990,.1,.12,.3)}
+    const locked=!!S.locked,go_=canGoOn(),onAmp=(S.amp||[]).includes(me),hide=locked&&!go_;
+    const paper=mode==='local'||S.mode==='papel';
+    if(paper){
+      big=true;
+      h=cardHTML(S.card,pop,{big:true,hide});
+      const extraN=(S.extra||[]).map(i=>esc(nm(i))).join(' e ');
+      let act='';
+      if(!locked&&(mode==='local'||me>=0))act=`<button class="stop sm" id="bStop">STOP</button>`;
+      else if(locked&&go_)act=`<button class="go" id="bFin" style="width:auto;flex:none;padding:0 18px">${mode==='local'?'Terminaram':'Terminei'}</button>`;
+      else if(locked&&isHost())act=`<button id="bEnd" style="flex:none">Encerrar</button>`;
+      h+=`<div class="bigbar"><div class="bclk"><span id="clk" class="clock"></span><div class="bar"><i id="clkBar"></i></div>${locked?`<div class="lbl" style="margin-top:4px">${go_?'⏳ '+(mode==='local'?extraN+' continua':'Você continua')+' até o tempo acabar':'⏳ Aguardando '+extraN}</div>`:onAmp?'<div class="lbl" style="margin-top:4px">⏳ Você está na ampulheta</div>':''}</div>${act}</div>`;
+    }else{
+      h=cardHTML(S.card,pop,{hide})+`<div class="clockRow"><span id="clk" class="clock"></span><div class="bar"><i id="clkBar"></i></div></div>`;
+      if(onAmp&&!locked)h+=`<div class="banner blue">⏳ Você está na ampulheta: se alguém der STOP, você continua até o tempo acabar.</div>`;
+      if(locked)h+=`<div class="banner red">STOP!<div style="font-weight:600">${go_?'Você está na ampulheta e pode continuar. Toque em <b>Terminei</b> quando acabar.':'Aguardando '+S.extra.filter(i=>!(S.finished||[]).includes(i)).map(i=>esc(nm(i))).join(' e ')+' (ampulheta).'}</div>${go_?'<button class="go" id="bFin" style="background:#fff;color:var(--red);box-shadow:none;margin-top:10px">Terminei</button>':''}</div>`;
+      if(cel()&&me>=0){
+        ensureMyRound();const ro=locked&&!go_;showEntry=true;entryRO=ro;
+        h2+=`<div class="mine">${myWords.map((w,i)=>`<span class="wd">${esc(w)}${ro?'':`<button data-dw="${i}" aria-label="Apagar">✕</button>`}</span>`).join('')||'<span class="lbl">Suas palavras aparecem aqui. Digite e toque em Enter.</span>'}</div>
+          <p class="lbl" style="text-align:center;margin:-6px 0 8px">${myWords.length} de ${S.card.n} palavra${S.card.n>1?'s':''} · acento e Ç precisam estar certos</p>`;
+      }
+      if(!locked&&(mode==='local'||me>=0))h2+=`<button class="stop" id="bStop">STOP</button>`;
+      if(isHost())h2+=`<div class="foot" style="margin-bottom:14px"><button id="bPause">⏸ Pausar</button><button id="bEnd">Encerrar rodada</button></div>`;
+    }
+  }else if(S.stage==='review'){
+    h=`<p class="lbl" style="text-align:center;margin:0 0 8px">${esc(S.reason||'')}</p>`+cardHTML(S.card,false)+answersHTML(S.card.id);
+    if(S.mode==='cel'&&mode==='db'){
+      const R=judgeCel(S),miss=S.players.map((p,i)=>i).filter(i=>!R[i].sent);
+      if(miss.length)h+=`<p class="lbl" style="text-align:center">Aguardando palavras de: ${miss.map(i=>esc(nm(i))).join(', ')}</p>`;
+      h+=`<div class="card"><div class="lbl" style="margin-bottom:4px">O que cada um escreveu${isHost()?' · toque numa palavra para aceitar ou recusar':''}</div>${S.players.map((p,i)=>{const r=R[i],m=moveOf(S,i,r.ok,r.bad);return `<div class="res"><b style="flex:1 1 100%;display:flex;gap:8px;align-items:center"><span class="dotc" style="background:${COLORS[i%20]}"></span>${esc(p.name)}<span style="margin-left:auto">${r.ok} ✓ · ${r.bad} ✗ · ${m.to-(S.startPos?S.startPos[i]:p.pos)>=0?'+':''}${m.to-(S.startPos?S.startPos[i]:p.pos)}</span></b>${r.det.map(d=>`<button class="tag ${d.v?'t-ok':'t-x'}" style="min-height:34px;box-shadow:none" data-k="${esc(d.k)}" data-ok="${d.v?1:0}" ${isHost()?'':'disabled style="opacity:1"'}>${esc(d.w)}</button>`).join('')||'<span class="lbl">nenhuma palavra</span>'}${m.why?`<div class="lbl" style="flex-basis:100%">${esc(m.why)}</div>`:''}</div>`}).join('')}</div>`;
+      const okp=S.okp||[],pend=S.players.map((p,i)=>i).filter(i=>!okp.includes(i));
+      if(me>=0)h+=okp.includes(me)?`<p class="lbl" style="text-align:center">✅ Você confirmou. ${pend.length?'Aguardando: '+pend.map(i=>esc(nm(i))).join(', '):''}</p>`:`<button class="go green" id="bOk" style="margin-bottom:8px">Confirmar pontos</button><p class="lbl" style="text-align:center;margin:0 0 12px">Os peões andam quando todos confirmarem.</p>`;
+      if(isHost()&&pend.length)h+=`<button id="bConfirm" style="width:100%;margin-bottom:14px">Avançar sem esperar todos</button>`;
+    }else{
+      const can=mode==='local'||isHost();
+      h+=`<div class="card"><div class="lbl" style="margin-bottom:4px">${can?'Marque acertos e erros de cada jogador':'O anfitrião está marcando os acertos e erros de cada jogador.'}</div>
+        ${S.players.map((p,i)=>`<div class="qp"><span class="n"><span class="dotc" style="display:inline-block;background:${COLORS[i%20]};margin-right:6px"></span>${esc(p.name)}</span>
+          <span class="lbl">✓</span>${can?`<button data-q="${i}" data-f="qa" data-d="-1">−</button>`:''}<b>${S.qa[i]||0}</b>${can?`<button data-q="${i}" data-f="qa" data-d="1">+</button>`:''}
+          <span class="lbl" style="margin-left:6px">✗</span>${can?`<button data-q="${i}" data-f="qe" data-d="-1">−</button>`:''}<b>${S.qe[i]||0}</b>${can?`<button data-q="${i}" data-f="qe" data-d="1">+</button>`:''}</div>`).join('')}</div>`;
+      if(can)h+=`<button class="go green" id="bConfirm" style="margin-bottom:14px">Confirmar pontos</button>`;
+      else h+=`<p class="lbl" style="text-align:center;margin:0 0 12px">Os peões andam quando o anfitrião confirmar.</p>`;
+    }
+  }else if(S.stage==='end'){
+    const w=(S.winner||[]).map(nm).join(' & ');
+    h=`<div class="card" style="text-align:center"><div style="font-size:60px">🏆</div><div class="lbl">Vencedor${(S.winner||[]).length>1?'es':''}</div><div style="font-size:32px;font-weight:900" id="winN"></div><div class="lbl">chegou à casa ${BOARD} em ${S.history.length} rodada${S.history.length===1?'':'s'}</div></div>`;
+    st.innerHTML=h;$('winN').textContent=w;h=null;
+  }
+  if(h!=null)st.innerHTML=h;$('stage2').innerHTML=h2;
+  document.body.classList.toggle('bigmode',big);
+  const ent=$('entry'),inp=$('wIn');ent.hidden=!showEntry;inp.disabled=$('bAdd').disabled=entryRO;
+  if(!showEntry&&inp.value&&S.stage!=='play')inp.value='';
+  if(entryKey!==roundKey()){entryKey=roundKey();inp.value=''}
+  const on=(id,fn)=>{const b=$(id);if(b)b.onclick=fn};
+  on('bDraw',draw);on('bStop',stop);on('bPause',pause);on('bEnd',()=>{flushWords(true);endRound('Rodada encerrada pelo anfitrião.')});on('bConfirm',confirmRound);on('bOk',okMine);on('bFin',finishExtra);
+  $('stage2').querySelectorAll('[data-dw]').forEach(b=>b.onclick=()=>delWord(+b.dataset.dw));
+  st.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>toggleInv(b.dataset.k,b.dataset.ok==='1'));
+  st.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>qAdd(+b.dataset.q,b.dataset.f,+b.dataset.d));
+  st.querySelectorAll('[data-qc]').forEach(b=>b.onclick=()=>qConfirm(+b.dataset.qc));
+  drawClock();renderBoard();
+  $('log').innerHTML=S.log.length?S.log.slice(0,10).map(l=>`<li>${esc(l)}</li>`).join(''):'<li>Nenhuma rodada ainda.</li>';
+  $('restart').hidden=!isHost();
+}
+
+/* tabuleiro: trilha sinuosa */
+let BW=360,BH=420,PTS=[];
+function setBoard(n){n=Math.max(15,Math.min(50,+n||25));BOARD=n;const rows=Math.ceil(n/5);BH=120+78*(rows-1);
+  ERR=[];AMP=[];for(let k=2;k<n;k++){if(k%5===4)ERR.push(k);else if(k%5===1)AMP.push(k)}
+  const p=[{x:30,y:BH-24}];for(let r=0;r<rows;r++)for(let k=0;k<5;k++){const t=r%2===0?k:4-k;p.push({x:62+t*59,y:BH-60-r*78+(t%2?-10:8)})}
+  PTS=p.slice(0,n+1);boardBuilt=false}
+function syncBoard(s){const n=(s&&s.board)||25;if(n!==BOARD||!PTS.length)setBoard(n)}
+function boardSVG(){
+  let road='M'+PTS[0].x+' '+PTS[0].y;for(let i=1;i<PTS.length;i++){const a=PTS[i-1],b=PTS[i];road+=` Q${a.x+(b.x-a.x)*.1} ${a.y+(b.y-a.y)*.9} ${(a.x+b.x)/2} ${(a.y+b.y)/2} T${b.x} ${b.y}`}
+  const F='Bitter,Georgia,serif';
+  const hour=c=>`<g fill="none" stroke="${c}" stroke-width="1.9" stroke-linejoin="round"><path d="M-6 -8H6M-6 8H6M-4.5 -8C-4.5 -3 -1 -1.5 -1 0C-1 1.5 -4.5 3 -4.5 8M4.5 -8C4.5 -3 1 -1.5 1 0C1 1.5 4.5 3 4.5 8"/></g><path d="M-3 6.5Q0 3 3 6.5Z" fill="${c}"/>`;
+  const R=rng(77);let nodes='';
+  for(let n=1;n<=BOARD;n++){const {x,y}=PTS[n];const err=ERR.includes(n),amp=AMP.includes(n),fin=n===BOARD;
+    const g=fin?'gold':err?'tr':amp?'tb':'tw',sh=fin?'#8f5f17':err?'#6e1414':amp?'#1b2f57':'#9c7231',rot=((R()-.5)*8).toFixed(1);
+    nodes+=`<g transform="translate(${x},${y}) rotate(${rot})"><rect x="-19" y="-15" width="38" height="38" rx="6" fill="#0006"/><rect x="-19" y="-19" width="38" height="38" rx="6" fill="${sh}"/><rect x="-19" y="-22" width="38" height="38" rx="6" fill="url(#${g})"/><rect x="-19" y="-22" width="38" height="38" rx="6" fill="url(#grain)"/><path d="M-15 -20.5H15" stroke="#fff7" stroke-width="1.2" stroke-linecap="round"/>`+
+      `<g transform="translate(0,-3)">`+(fin?`<path d="M0 -10 L2.9 -3.1 L10 -3.1 L4.3 1.2 L6.5 8.5 L0 4.2 L-6.5 8.5 L-4.3 1.2 L-10 -3.1 L-2.9 -3.1Z" fill="#2a1c0c"/>`:err?`<text y="-2" text-anchor="middle" font-size="8" font-weight="900" fill="#fae6b8" font-family="${F}" letter-spacing=".5">ERRO</text><path d="M-4 3 L4 11 M4 3 L-4 11" stroke="#fae6b8" stroke-width="2.4" stroke-linecap="round"/>`:amp?hour('#fae6b8'):`<text y="6" text-anchor="middle" font-size="17" font-weight="900" fill="#2a1c0c" font-family="${F}">${n}</text>`)+`</g>`+
+      (err||amp||fin?`<text x="13" y="-12" text-anchor="middle" font-size="7" font-weight="900" fill="${fin?'#2a1c0c':'#fae6b8'}" font-family="${F}" opacity=".85">${n}</text>`:'')+`</g>`}
+  return `<svg viewBox="0 0 ${BW} ${BH}" role="img" aria-label="Tabuleiro de ${BOARD} casas em trilha">
+    <defs>
+      <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b4226"/><stop offset=".5" stop-color="#a26a3a"/><stop offset="1" stop-color="#5a3519"/></linearGradient>
+      <radialGradient id="felt" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#1f7259"/><stop offset="1" stop-color="#0c3d31"/></radialGradient>
+      <pattern id="grain" width="38" height="9" patternUnits="userSpaceOnUse"><path d="M0 4 Q10 2 19 5 T38 4" stroke="#7a4a1f" stroke-opacity=".16" fill="none" stroke-width="1"/></pattern>
+      <pattern id="fw" width="360" height="14" patternUnits="userSpaceOnUse"><path d="M0 7 Q90 3 180 8 T360 6" stroke="#000" stroke-opacity=".12" fill="none" stroke-width="2"/></pattern>
+      <linearGradient id="tw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fae6b8"/><stop offset="1" stop-color="#dcb36c"/></linearGradient>
+      <linearGradient id="tr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8463c"/><stop offset="1" stop-color="#8f2020"/></linearGradient>
+      <linearGradient id="tb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f65a8"/><stop offset="1" stop-color="#22396b"/></linearGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd97a"/><stop offset="1" stop-color="#d9962a"/></linearGradient>
+    </defs>
+    <rect width="${BW}" height="${BH}" fill="url(#wood)"/><rect width="${BW}" height="${BH}" fill="url(#fw)"/>
+    <rect x="11" y="11" width="${BW-22}" height="${BH-22}" rx="9" fill="url(#felt)" stroke="#3b200c" stroke-width="2"/>
+    <path d="${road}" fill="none" stroke="#0004" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${road}" fill="none" stroke="#dcb36c" stroke-width="2.5" stroke-dasharray="1 7" stroke-linecap="round" opacity=".8"/>
+    <g transform="translate(${PTS[0].x},${PTS[0].y})"><rect x="-21" y="-11" width="42" height="18" rx="4" fill="#9c7231"/><rect x="-21" y="-13" width="42" height="18" rx="4" fill="url(#gold)"/><text y="-.5" text-anchor="middle" font-size="8" font-weight="900" fill="#2a1c0c" font-family="${F}" letter-spacing=".8">INÍCIO</text></g>
+    ${nodes}</svg>`;
+}
+const pawnSVG=c=>`<svg viewBox="0 0 26 34"><ellipse cx="13" cy="31" rx="11" ry="3" fill="#0004"/><path d="M13 2a7 7 0 0 1 4.5 12.4L21 28H5l3.5-13.6A7 7 0 0 1 13 2z" fill="${c}" stroke="#fff" stroke-width="2"/><ellipse cx="13" cy="29" rx="11" ry="3.5" fill="${c}" stroke="#fff" stroke-width="2"/><ellipse cx="10" cy="7" rx="2.5" ry="3.2" fill="#fff8"/><path d="M9 16 L8 26" stroke="#fff6" stroke-width="2" stroke-linecap="round"/></svg>`;
+let boardBuilt=false;
+function renderOpts(){
+  const o=$('gOpts');$('bOpts').hidden=!isHost();if(!isHost()){o.hidden=true;return}
+  if(o.hidden)return;const m=Math.floor(S.secs/60),s=S.secs%60;$('gsecs').textContent=m+':'+String(s).padStart(2,'0');
+  $('glv1').setAttribute('aria-pressed',(S.level||1)===1);$('glv2').setAttribute('aria-pressed',S.level===2);
+  $('gSnd').innerHTML=Object.entries(SOUNDS).map(([k,v])=>`<div class="snd"><button class="pick" data-gs="${k}" aria-pressed="${S.sound===k}">${v}${S.sound===k?' ✓':''}</button><button class="sp" data-play="${k}" aria-label="Ouvir">▶</button></div>`).join('');
+}
+function renderBoard(){
+  renderOpts();
+  syncBoard(S);
+  if(!boardBuilt){$('boardSvg').innerHTML=boardSVG();boardBuilt=true}
+  const pw=$('pawns');const cnt={};
+  $('startRow').innerHTML='';
+  S.players.forEach((p,i)=>{let el=pw.querySelector(`[data-pw="${i}"]`);if(!el){el=document.createElement('span');el.className='pw';el.dataset.pw=i;pw.appendChild(el)}
+    el.innerHTML=pawnSVG(COLORS[i%20])+`<b>${esc((p.name||'?').trim()[0]||'?')}</b>`;
+    const pos=Math.max(0,Math.min(BOARD,p.pos)),pt=PTS[pos];
+    const k=cnt[pos]=(cnt[pos]||0)+1;const off=[[0,0],[12,-4],[-12,-4],[12,8],[-12,8],[0,-10],[6,10],[-6,10],[18,2],[-18,2],[18,-10],[-18,-10],[0,14],[14,14],[-14,14],[24,-4],[-24,-4],[24,8],[-24,8],[0,-18]][(k-1)%20];
+    const sc=S.players.length>10?.72:1;el.style.transform=`scale(${sc})`;el.style.left=((Math.max(16,pt.x+off[0]*sc))/BW*100)+'%';el.style.top=((pt.y+off[1]*sc)/BH*100)+'%';el.style.zIndex=Math.round(pt.y+off[1])});
+  [...pw.querySelectorAll('[data-pw]')].forEach(el=>{if(+el.dataset.pw>=S.players.length)el.remove()});
+  const r=S.players.map((p,i)=>({...p,i})).sort((a,b)=>b.pos-a.pos);
+  $('score').innerHTML=r.map((p,k)=>`<div class="sc"><span class="dotc" style="background:${COLORS[p.i%20]}"></span><span class="n">${esc(p.name)}${mode==='db'&&p.i===me?' (você)':''}</span><span class="pt">${p.pos?'casa '+p.pos:'início'}</span></div>`).join('');
+}
+window.addEventListener('resize',()=>{if(S&&screen==='game')renderBoard()});
+
+function twoTap(btn,label,fn){let armed=false,t;btn.onclick=()=>{if(armed){clearTimeout(t);armed=false;btn.textContent=label;fn();return}armed=true;btn.textContent='Toque de novo';t=setTimeout(()=>{armed=false;btn.textContent=label},3000)}}
+twoTap($('restart'),'Nova partida',()=>{if(!isHost())return;commit(s=>{const f=newState(s.players.map(p=>p.name),{mode:s.mode,secs:s.secs,sound:s.sound,board:s.board||25,level:s.level||1},s.hostKey);f.usedC=s.usedC;f.learned=s.learned||{};Object.keys(s).forEach(k=>{if(k!=='hist'&&k!=='rev')delete s[k]});Object.assign(s,f,{hist:s.hist,rev:s.rev});addLog(s,'Nova partida')})});
+$('leave').onclick=()=>{if(unsub){try{unsub()}catch(e){}unsub=null}watchAnswers(false);S=null;mode=null;ref=null;go('home');renderHome()};
+
+/* convite e instalação */
+function invite(){if(!code)return;const url=location.origin+location.pathname+'?mesa='+code;const text='Entre na mesa '+code+' do Anagramas';
+  if(navigator.share){navigator.share({title:'Anagramas',text,url}).catch(()=>{})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(text+': '+url).then(()=>toast('Convite copiado!'),()=>toast('Código: '+code))}else toast('Código: '+code)}
+document.querySelectorAll('.invite').forEach(b=>b.onclick=invite);
+let instEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const onSite=location.protocol==='https:'&&!/claude/.test(location.hostname);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;$('bInstall').hidden=standalone()});
+window.addEventListener('appinstalled',()=>{$('bInstall').hidden=true;$('instHelp').hidden=true;toast('App instalado!')});
+if(onSite&&!standalone())$('bInstall').hidden=false;
+$('bInstall').onclick=async()=>{
+  if(instEvt){instEvt.prompt();try{await instEvt.userChoice}catch(e){}instEvt=null;return}
+  $('instText').innerHTML=isIOS?'1. Abra este link no <b>Safari</b> (não pelo WhatsApp nem pelo Chrome).<br>2. Toque nos <b>três pontinhos •••</b> na barra de baixo (em iPhones mais antigos, direto no quadrado com seta ↑).<br>3. Toque em <b>Compartilhar</b> e role a lista até <b>Adicionar à Tela de Início</b> (se não aparecer, toque em <b>Ver mais</b>).<br>4. Deixe ligado <b>Abrir como app web</b> e toque em <b>Adicionar</b>.':'No <b>Chrome</b>, toque no menu <b>⋮</b> (canto superior direito) e depois em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.';
+  $('instHelp').hidden=false;$('instHelp').scrollIntoView({behavior:'smooth',block:'center'})};
+
+go('home');renderHome();
+if('serviceWorker'in navigator&&onSite)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+<style>
+/* tema madeira e feltro */
+:root{color-scheme:light;--bg:#efdcae;--panel:#fbf1d9;--ink:#2a1c0c;--mute:#6b5434;--line:#dcc596;--green:#1f7259;--green2:#0c3d31;--tile:#fae6b8;--org:#e0a234;--red:#b3342e;--blue:#2f4f8a;--ok:#2e8b57}
+body{background:radial-gradient(circle at 50% 20%,#1f7259,#0c3d31 70%) fixed,#0c3d31;color:#fae6b8}
+h1,.code{font-family:Bitter,Georgia,serif;color:#fae6b8}
+.sub,.legend,.start,.top .me{color:#d9e8d0}.top .me b{color:#fae6b8}
+.card,.stat,.cinfo span,.wd{background:linear-gradient(180deg,#fbf1d9,#f1e0b8);color:var(--ink);box-shadow:0 4px 0 #9c7231,0 10px 22px #0004}
+.card{border:1px solid #fff6}
+button{color:var(--ink);background:linear-gradient(145deg,#fae6b8,#dcb36c);box-shadow:0 3px 0 #9c7231;font-weight:800}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #9c7231}
+.go{background:linear-gradient(145deg,#f5c451,#d9962a);color:#2a1c0c;box-shadow:0 5px 0 #8f5f17;font-family:Bitter,Georgia,serif}
+.go.green{background:linear-gradient(145deg,#3aa36a,#1f7a4a);color:#fff;box-shadow:0 5px 0 #0f4a2c}
+#bInstall{background:linear-gradient(145deg,#8a5a34,#5a3519)!important;color:#fae6b8;box-shadow:0 4px 0 #3b200c!important}
+input{background:#fffaf0;color:var(--ink);border:1px solid #cdb27a}
+.seg{background:#e6d0a0}.seg button{background:none;box-shadow:none}
+.seg button[aria-pressed=true],.snd .pick[aria-pressed=true],.addw button{background:linear-gradient(145deg,#1f7259,#0c3d31);color:#fae6b8;box-shadow:0 3px 0 #06221b}
+.clock{font-family:Bitter,Georgia,serif;color:#fae6b8}.clock.warn{color:#f5c451}.clock.over{color:#ff8a80}
+.bar{background:#0006}.bar i{background:linear-gradient(90deg,#f5c451,#d9962a)}
+.stop{font-family:Bitter,Georgia,serif;background:#b3342e;filter:drop-shadow(0 5px 0 #6e1414)}
+.acard{background:linear-gradient(180deg,#fbf1d9,#f1e0b8);color:#2a1c0c;box-shadow:0 0 0 3px #6b4226 inset,0 0 0 5px #a26a3a inset,0 10px 26px #0004}
+.acard ol{font-family:Bitter,Georgia,serif}
+.answ span,.tl{background:linear-gradient(145deg,#fae6b8,#dcb36c);color:#2a1c0c;font-family:Bitter,Georgia,serif;box-shadow:0 3px 0 #9c7231}
+.lcard{background:radial-gradient(circle at 50% 38%,#1f7259,#0c3d31);box-shadow:0 0 0 3px #6b4226 inset,0 10px 26px #0004}
+.toast{background:#2a1c0c;color:#fae6b8;box-shadow:0 0 0 2px #a26a3a}
+.cover{box-shadow:0 14px 30px #0006}
+.t-ok{background:#2e8b57}.t-x{background:#b3342e}
+.lbl,.note{color:#d9e8d0}.card .lbl,.card .note,.stat .lbl,.acard .lbl{color:var(--mute)}
+</style>
+</body>
+</html>
