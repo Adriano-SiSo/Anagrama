@@ -217,7 +217,7 @@ body.bigmode main{padding:8px 8px 10px}body.bigmode .top,body.bigmode #game>.car
   <div class="card"><div class="lbl" style="margin-bottom:8px">Tabuleiro</div>
     <div class="start" id="startRow"></div>
     <div class="board" id="board"><div id="boardSvg"></div><div class="pawns" id="pawns"></div></div>
-    <div class="legend"><span><i style="background:#a83030"></i>ERRO: errar não faz voltar</span><span><i style="background:#2f4f8a"></i>⏳ continua depois do STOP</span><span><i style="background:#e8b03a"></i>chegada</span></div>
+    <div class="legend"><span><i style="background:#a83030"></i>ERRO: errar não faz voltar (menos para quem dá STOP)</span><span><i style="background:#2f4f8a"></i>⏳ continua depois do STOP</span><span><i style="background:#e8b03a"></i>chegada</span></div>
     <div id="score"></div>
   </div>
   <div class="card">
@@ -510,7 +510,10 @@ function commit(fn){
 /* grava em transação: lê o estado mais novo do servidor e aplica a jogada nele, sem apagar a jogada de outro celular */
 function sendOp(p){
   const r=ref;let m=null;
-  const tx=db.fs.runTransaction(async t=>{const sn=await t.get(r);if(!sn.exists)throw new Error('mesa');const b=J(sn.data());m=b;if((b.ops||[]).includes(p.id))return;const k=step(b,p.fn,p.id);if(k){t.set(r,k);m=k}}).then(()=>m);
+  const tx=db.fs.runTransaction(async t=>{const sn=await t.get(r);if(!sn.exists)throw new Error('mesa');const b=J(sn.data());m=b;if((b.ops||[]).includes(p.id))return;let k=step(b,p.fn,p.id);
+    /* vai pontuar: busca no servidor as palavras de todos, para ninguém ficar sem ponto */
+    if(k&&b.stage==='review'&&k.stage!=='review'&&b.mode==='cel'){await Promise.all(b.players.map(async(_,i)=>{const a=await t.get(db.doc('anagrama/'+code+'/r/'+i));if(a.exists)ans[i]=J(a.data())}));k=step(b,p.fn,p.id)}
+    if(k){t.set(r,k);m=k}}).then(()=>m);
   return limit(Promise.race([tx,new Promise((_,no)=>{killTx=()=>no(new Error('tempo'))})]),4500);
 }
 async function pump(){
@@ -595,14 +598,16 @@ function watchAnswers(on){
   if(!on||mode!=='db')return;
   S.players.forEach((p,i)=>{try{ansSubs.push(db.doc('anagrama/'+code+'/r/'+i).onSnapshot(sn=>{ans[i]=sn.exists?J(sn.data()):null;if(S&&S.stage==='review')render()}))}catch(e){}});
 }
-const wordsOf=i=>{const d=ans[i];return d&&d.k===roundKey()?d.w:null};
+/* a rodada vem do estado que está sendo pontuado, não da tela, que já pode estar na rodada seguinte */
+const keyOf=s=>s.round+':'+(s.card?s.card.id:'');
+const wordsOf=(i,s)=>{const d=ans[i];return d&&d.k===keyOf(s||S)?d.w:null};
 const validSet=s=>new Set([...CARDS[s.card.id].map(exact),...((s.learned||{})[s.card.id]||[])]);
-function judgeCel(s){const V=validSet(s);return s.players.map((p,i)=>{const w=wordsOf(i)||[];let ok=0,bad=0;const det=w.map(x=>{const k=i+'|'+x;let v=V.has(exact(x));if(s.inv[k]!=null)v=s.inv[k];v?ok++:bad++;return{w:x,v,k}});return{ok,bad,det,sent:!!wordsOf(i)}})}
+function judgeCel(s){const V=validSet(s);return s.players.map((p,i)=>{const w=wordsOf(i,s)||[];let ok=0,bad=0;const det=w.map(x=>{const k=i+'|'+x;let v=V.has(exact(x));if(s.inv[k]!=null)v=s.inv[k];v?ok++:bad++;return{w:x,v,k}});return{ok,bad,det,sent:!!wordsOf(i,s)}})}
 function moveOf(s,i,ok,bad){
   const start=s.startPos?s.startPos[i]:s.players[i].pos;
-  if(s.stopBy===i&&bad>0){let b=0;for(const e of ERR)if(e<start)b=e;return{to:b,why:'errou depois de dar STOP: volta para a casa de erro'}}
-  const shield=ERR.includes(start);const d=ok-(shield?0:bad);
-  return{to:Math.max(0,Math.min(BOARD,start+d)),why:shield&&bad?'estava na casa ERRO: erros não contam':''};
+  /* acerto +1, erro -1; quem deu STOP e errou perde os acertos e também o perdão da casa ERRO */
+  const shield=ERR.includes(start)&&s.stopBy!==i,lost=s.stopBy===i&&bad>0;const d=(lost?0:ok)-(shield?0:bad);
+  return{to:Math.max(0,Math.min(BOARD,start+d)),why:[lost&&(ok||ERR.includes(start))?'deu STOP e errou: '+[ok?'acertos não contam':'',ERR.includes(start)?'perdeu o perdão da casa ERRO':''].filter(Boolean).join(' e '):'',shield&&bad?'estava na casa ERRO: erros não fazem voltar':''].filter(Boolean).join(' · ')};
 }
 function applyRound(s){
   const res=s.mode==='cel'&&mode==='db'?judgeCel(s).map(r=>({ok:r.ok,bad:r.bad})):s.players.map((p,i)=>({ok:s.qa[i]||0,bad:s.qe[i]||0}));
@@ -853,7 +858,7 @@ if('serviceWorker'in navigator&&onSite)navigator.serviceWorker.register('sw.js')
 :root{color-scheme:light;--bg:#efdcae;--panel:#fbf1d9;--ink:#2a1c0c;--mute:#6b5434;--line:#dcc596;--green:#1f7259;--green2:#0c3d31;--tile:#fae6b8;--org:#e0a234;--red:#b3342e;--blue:#2f4f8a;--ok:#2e8b57}
 body{background:radial-gradient(circle at 50% 20%,#1f7259,#0c3d31 70%) fixed,#0c3d31;color:#fae6b8}
 h1,.code{font-family:Bitter,Georgia,serif;color:#fae6b8}
-.sub,.legend,.start,.top .me{color:#d9e8d0}.top .me b{color:#fae6b8}
+.sub,.top .me{color:#d9e8d0}.legend,.start{color:var(--mute)}.top .me b{color:#fae6b8}
 .card,.stat,.cinfo span,.wd{background:linear-gradient(180deg,#fbf1d9,#f1e0b8);color:var(--ink);box-shadow:0 4px 0 #9c7231,0 10px 22px #0004}
 .card{border:1px solid #fff6}
 button{color:var(--ink);background:linear-gradient(145deg,#fae6b8,#dcb36c);box-shadow:0 3px 0 #9c7231;font-weight:800}
