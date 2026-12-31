@@ -239,6 +239,11 @@ body.bigmode main{padding:8px 8px 10px}body.bigmode .top,body.bigmode #game>.car
   <div class="foot"><button id="bOpts">⚙️ Opções</button><button id="restart">Nova partida</button><button id="leave">Sair</button></div>
 </section>
 <div class="toast" id="toast" hidden></div>
+<style>
+#entrou{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:40;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#entrou div{background:#1a7f45;color:#fff;font-weight:900;font-size:18px;padding:12px 18px;border-radius:12px;box-shadow:0 4px 14px #0006;overflow-wrap:anywhere}
+</style>
+<div id="entrou" role="status" aria-live="polite"></div>
 
 </main>
 <script src="config.js"></script>
@@ -367,7 +372,7 @@ function onServer(d,c,force){
   take(n,c);
 }
 function take(d,c){
-  const prev=S?{stage:S.stage,locked:S.locked}:null;S=d;saveL('an-code',c);
+  const prev=S?{stage:S.stage,locked:S.locked}:null;if(S)arrivals(S.seen,d.seen);S=d;saveL('an-code',c);if(!prev&&me!=null&&me>=0)setTimeout(announce,0);
   if(me==null||me>=S.players.length){if(screen!=='pick')go('pick');renderPick();return}
   if(prev&&prev.stage==='play'&&S.stage==='review'){flushWords(true);if(alarmed!==roundKey()){alarmed=roundKey();alarm()}}
   else if(prev&&!prev.locked&&S.locked){if(!canGoOn()){flushWords(true);if(alarmed!=='s'+roundKey()){alarmed='s'+roundKey();alarm()}}else{beep(660,0,.15,.6);beep(880,.18,.2,.6)}}
@@ -489,7 +494,18 @@ function renderPick(){
   $('picks').innerHTML=S.players.map((p,i)=>`<button data-me="${i}"></button>`).join('')+'<button data-me="-1" style="font-weight:600;font-size:16px">Só acompanhar</button>';
   [...$('picks').querySelectorAll('[data-me]')].forEach(b=>{const i=+b.dataset.me;if(i>=0)b.textContent=S.players[i].name});
 }
-$('picks').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;unlock();me=+b.dataset.me;saveL('an-me-'+code,me);go('game');render()});
+$('picks').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;unlock();me=+b.dataset.me;saveL('an-me-'+code,me);go('game');render();announce()});
+/* avisa a mesa que este jogador entrou */
+function announce(){
+  if(mode!=='db'||!S||me==null||me<0||!S.players[me])return;
+  const i=me,was=(S.seen||{})[i];if(was&&now()-was<120000)return;const at=Math.round(now());
+  commit(s=>{s.seen={...(s.seen||{}),[i]:at}});
+}
+function arrivals(a,b){
+  for(const i in b||{}){if((a||{})[i]===b[i]||+i===me||now()-b[i]>60000||!S.players[i])continue;
+    const el=document.createElement('div');el.textContent=`🔔 ${S.players[i].name} entrou na mesa`;$('entrou').append(el);setTimeout(()=>el.remove(),6000);
+    beep(784,0,.12,.35);beep(1175,.14,.2,.35);try{navigator.vibrate&&navigator.vibrate(150)}catch(e){}}
+}
 $('swap').onclick=()=>{if(mode==='db'){go('pick');renderPick()}};
 
 /* ---------- estado compartilhado ---------- */
@@ -607,16 +623,17 @@ function moveOf(s,i,ok,bad){
   const start=s.startPos?s.startPos[i]:s.players[i].pos;
   /* acerto +1, erro -1; quem deu STOP e errou perde os acertos e também o perdão da casa ERRO */
   const shield=ERR.includes(start)&&s.stopBy!==i,lost=s.stopBy===i&&bad>0;const d=(lost?0:ok)-(shield?0:bad);
-  return{to:Math.max(0,Math.min(BOARD,start+d)),why:[lost&&(ok||ERR.includes(start))?'deu STOP e errou: '+[ok?'acertos não contam':'',ERR.includes(start)?'perdeu o perdão da casa ERRO':''].filter(Boolean).join(' e '):'',shield&&bad?'estava na casa ERRO: erros não fazem voltar':''].filter(Boolean).join(' · ')};
+  return{raw:start+d,to:Math.max(0,Math.min(BOARD,start+d)),why:[lost&&(ok||ERR.includes(start))?'deu STOP e errou: '+[ok?'acertos não contam':'',ERR.includes(start)?'perdeu o perdão da casa ERRO':''].filter(Boolean).join(' e '):'',shield&&bad?'estava na casa ERRO: erros não fazem voltar':''].filter(Boolean).join(' · ')};
 }
 function applyRound(s){
   const res=s.mode==='cel'&&mode==='db'?judgeCel(s).map(r=>({ok:r.ok,bad:r.bad})):s.players.map((p,i)=>({ok:s.qa[i]||0,bad:s.qe[i]||0}));
-  const moves=s.players.map((p,i)=>{const m=moveOf(s,i,res[i].ok,res[i].bad);const from=s.startPos?s.startPos[i]:p.pos;p.pos=m.to;return{from,to:m.to,ok:res[i].ok,bad:res[i].bad,why:m.why}});
+  const moves=s.players.map((p,i)=>{const m=moveOf(s,i,res[i].ok,res[i].bad);const from=s.startPos?s.startPos[i]:p.pos;p.pos=m.to;return{from,to:m.to,raw:m.raw,ok:res[i].ok,bad:res[i].bad,why:m.why}});
   s.lastMove=moves;
   s.history.push({round:s.round,card:s.card.id,moves});
-  addLog(s,`Rodada ${s.round}: `+moves.map((m,i)=>`${nm(i)} ${m.to-m.from>=0?'+':''}${m.to-m.from}`).join(', '));
+  addLog(s,`Rodada ${s.round}: `+moves.map((m,i)=>{const d=Math.max(m.raw,m.to)-m.from;return `${nm(i)} ${d>=0?'+':''}${d}`}).join(', '));
   const done=s.players.map((p,i)=>i).filter(i=>s.players[i].pos>=BOARD);
-  if(done.length){const best=Math.max(...done.map(i=>moves[i].ok));s.winner=done.filter(i=>moves[i].ok===best);s.stage='end';addLog(s,`🏆 ${s.winner.map(nm).join(' e ')} chegou ao fim!`)}
+  if(done.length){/* empate na chegada: vence quem foi mais longe, somando a casa em que estava com os pontos da rodada; se der igual, os dois vencem */
+    const best=Math.max(...done.map(i=>moves[i].raw));s.winner=done.filter(i=>moves[i].raw===best);s.stage='end';addLog(s,`🏆 ${s.winner.map(nm).join(' e ')} ${s.winner.length>1?'chegaram':'chegou'} ao fim!`)}
   else{s.round++;s.stage='lobby';s.autoAt=now()+8000}
   s.card=null;s.qa=[];s.qe=[];s.qconf=[];s.okp=[];s.inv={};
 }
@@ -742,7 +759,9 @@ function render(){
     }
   }else if(S.stage==='end'){
     const w=(S.winner||[]).map(nm).join(' & ');
-    h=`<div class="card" style="text-align:center;position:relative">${syncHTML()}<div style="font-size:60px">🏆</div><div class="lbl">Vencedor${(S.winner||[]).length>1?'es':''}</div><div style="font-size:32px;font-weight:900" id="winN"></div><div class="lbl">chegou à casa ${BOARD} em ${S.history.length} rodada${S.history.length===1?'':'s'}</div></div>`;
+    h=`<div class="card" style="text-align:center;position:relative">${syncHTML()}<div style="font-size:60px">🏆</div><div class="lbl">Vencedor${(S.winner||[]).length>1?'es':''}</div><div style="font-size:32px;font-weight:900" id="winN"></div><div class="lbl">${(S.winner||[]).length>1?'chegaram':'chegou'} à casa ${BOARD} em ${S.history.length} rodada${S.history.length===1?'':'s'}</div></div>`;
+    const fim=(S.lastMove||[]).map((m,i)=>({m,i})).filter(o=>o.m.raw>=BOARD).sort((a,b)=>b.m.raw-a.m.raw);
+    if(fim.length>1)h+=`<div class="card"><div class="lbl">Quem chegou na última rodada</div>${fim.map(({m,i})=>`<div class="res"><b style="flex:1">${(S.winner||[]).includes(i)?'🏆 ':''}${esc(nm(i))}</b><span class="lbl">faltava${BOARD-m.from===1?'':'m'} ${BOARD-m.from}, fez ${m.raw-m.from}</span><b>${m.raw===BOARD?'na chegada':'passou '+(m.raw-BOARD)}</b></div>`).join('')}<p class="lbl" style="margin:8px 0 0">Vence quem passa mais da chegada. Se for igual, a vitória é dividida.</p></div>`;
     st.innerHTML=h;$('winN').textContent=w;h=null;
   }
   if(h!=null)st.innerHTML=h;$('stage2').innerHTML=h2;
